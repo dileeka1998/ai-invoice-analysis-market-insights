@@ -1,0 +1,50 @@
+[
+  {
+    "file": "extraction.rules.completed.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "extraction.layoutlmv3.completed.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "extraction.missing-fields.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "extraction.partial.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "extraction.failed.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "extraction.unsupported.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "extraction.queued.json",
+    "kind": "extraction_result"
+  },
+  {
+    "file": "review.extracted.json",
+    "kind": "review_record",
+    "extraction_file": "extraction.rules.completed.json"
+  },
+  {
+    "file": "review.corrected.json",
+    "kind": "review_record",
+    "extraction_file": "extraction.rules.completed.json"
+  },
+  {
+    "file": "review.verified.json",
+    "kind": "review_record",
+    "extraction_file": "extraction.rules.completed.json"
+  },
+  {
+    "file": "review.reopened.json",
+    "kind": "review_record",
+    "extraction_file": "extraction.rules.completed.json"
+  }
+]

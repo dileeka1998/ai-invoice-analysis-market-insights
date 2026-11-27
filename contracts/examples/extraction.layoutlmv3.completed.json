@@ -1,0 +1,334 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "extraction_result",
+  "run_id": "demo-layoutlmv3-run",
+  "created_at": "2026-11-26T10:00:00Z",
+  "data_origin": "fictional_example",
+  "label_namespace": "docile",
+  "document": {
+    "document_id": "fictional-invoice-001",
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "media_type": "application/pdf",
+    "page_count": 1,
+    "pages": [
+      {
+        "page_index": 0,
+        "status": "completed"
+      }
+    ]
+  },
+  "method": {
+    "name": "layoutlmv3",
+    "version": "demo-only",
+    "configuration_id": "demo-config",
+    "rules_revision": null,
+    "model_revision": "fictional-checkpoint-revision",
+    "ocr": {
+      "engine": "docTR",
+      "revision": "fictional-ocr-revision",
+      "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "processing": {
+    "status": "completed",
+    "errors": [],
+    "warnings": []
+  },
+  "predictions": {
+    "header_fields": [
+      {
+        "field_id": "h-vendor",
+        "fieldtype": "vendor_name",
+        "text": "North Paper Demo",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.05,
+            0.8,
+            0.075
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-id",
+        "fieldtype": "document_id",
+        "text": "DEMO-001",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.1,
+            0.8,
+            0.125
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-date",
+        "fieldtype": "date_issue",
+        "text": "26/11/2026",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.15,
+            0.8,
+            0.175
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-currency",
+        "fieldtype": "currency_code_amount_due",
+        "text": "LKR",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.2,
+            0.8,
+            0.225
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-net",
+        "fieldtype": "amount_total_net",
+        "text": "10,000.00",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.65,
+            0.8,
+            0.675
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-tax",
+        "fieldtype": "amount_total_tax",
+        "text": "1,500.00",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.7,
+            0.8,
+            0.725
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-gross",
+        "fieldtype": "amount_total_gross",
+        "text": "11,500.00",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.75,
+            0.8,
+            0.775
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      },
+      {
+        "field_id": "h-due",
+        "fieldtype": "amount_due",
+        "text": "8,000.00",
+        "source": {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.8,
+            0.8,
+            0.825
+          ]
+        },
+        "confidence": {
+          "value": 0.91,
+          "score_type": "probability"
+        },
+        "use_only_for_ap": false,
+        "chunk_ids": [
+          "page-0-chunk-0"
+        ]
+      }
+    ],
+    "line_items": [
+      {
+        "line_item_id": 0,
+        "fields": [
+          {
+            "field_id": "li-description",
+            "fieldtype": "line_item_description",
+            "text": "Printing paper",
+            "source": {
+              "page_index": 0,
+              "bbox": [
+                0.1,
+                0.3,
+                0.8,
+                0.325
+              ]
+            },
+            "confidence": {
+              "value": 0.91,
+              "score_type": "probability"
+            },
+            "use_only_for_ap": false,
+            "chunk_ids": [
+              "page-0-chunk-0"
+            ]
+          },
+          {
+            "field_id": "li-quantity",
+            "fieldtype": "line_item_quantity",
+            "text": "5",
+            "source": {
+              "page_index": 0,
+              "bbox": [
+                0.1,
+                0.35,
+                0.8,
+                0.375
+              ]
+            },
+            "confidence": {
+              "value": 0.91,
+              "score_type": "probability"
+            },
+            "use_only_for_ap": false,
+            "chunk_ids": [
+              "page-0-chunk-0"
+            ]
+          },
+          {
+            "field_id": "li-unit",
+            "fieldtype": "line_item_units_of_measure",
+            "text": "pack",
+            "source": {
+              "page_index": 0,
+              "bbox": [
+                0.1,
+                0.4,
+                0.8,
+                0.425
+              ]
+            },
+            "confidence": {
+              "value": 0.91,
+              "score_type": "probability"
+            },
+            "use_only_for_ap": false,
+            "chunk_ids": [
+              "page-0-chunk-0"
+            ]
+          },
+          {
+            "field_id": "li-price",
+            "fieldtype": "line_item_unit_price_net",
+            "text": "2,000.00",
+            "source": {
+              "page_index": 0,
+              "bbox": [
+                0.1,
+                0.45,
+                0.8,
+                0.475
+              ]
+            },
+            "confidence": {
+              "value": 0.91,
+              "score_type": "probability"
+            },
+            "use_only_for_ap": false,
+            "chunk_ids": [
+              "page-0-chunk-0"
+            ]
+          },
+          {
+            "field_id": "li-amount",
+            "fieldtype": "line_item_amount_net",
+            "text": "10,000.00",
+            "source": {
+              "page_index": 0,
+              "bbox": [
+                0.1,
+                0.5,
+                0.8,
+                0.525
+              ]
+            },
+            "confidence": {
+              "value": 0.91,
+              "score_type": "probability"
+            },
+            "use_only_for_ap": false,
+            "chunk_ids": [
+              "page-0-chunk-0"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

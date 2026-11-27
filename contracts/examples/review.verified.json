@@ -1,0 +1,693 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "review_record",
+  "review_id": "demo-review-001",
+  "document_id": "fictional-invoice-001",
+  "extraction_run_id": "demo-rules-run",
+  "created_at": "2026-11-26T10:01:00Z",
+  "revision": 2,
+  "status": "verified",
+  "initial_values": [
+    {
+      "field_id": "h-vendor",
+      "fieldtype": "vendor_name",
+      "line_item_id": null,
+      "value": {
+        "kind": "text",
+        "value": "North Paper Demo"
+      },
+      "source_prediction_ids": [
+        "h-vendor"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.05,
+            0.8,
+            0.075
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-id",
+      "fieldtype": "document_id",
+      "line_item_id": null,
+      "value": {
+        "kind": "text",
+        "value": "DEMO-001"
+      },
+      "source_prediction_ids": [
+        "h-id"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.1,
+            0.8,
+            0.125
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-date",
+      "fieldtype": "date_issue",
+      "line_item_id": null,
+      "value": {
+        "kind": "date",
+        "value": "2026-11-26"
+      },
+      "source_prediction_ids": [
+        "h-date"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.15,
+            0.8,
+            0.175
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-currency",
+      "fieldtype": "currency_code_amount_due",
+      "line_item_id": null,
+      "value": {
+        "kind": "currency",
+        "value": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-currency"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.2,
+            0.8,
+            0.225
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-net",
+      "fieldtype": "amount_total_net",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "10000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-net"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.65,
+            0.8,
+            0.675
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-tax",
+      "fieldtype": "amount_total_tax",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "1500.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-tax"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.7,
+            0.8,
+            0.725
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-gross",
+      "fieldtype": "amount_total_gross",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "11500.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-gross"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.75,
+            0.8,
+            0.775
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-due",
+      "fieldtype": "amount_due",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "8000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-due"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.8,
+            0.8,
+            0.825
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-description",
+      "fieldtype": "line_item_description",
+      "line_item_id": 0,
+      "value": {
+        "kind": "text",
+        "value": "Printing paper"
+      },
+      "source_prediction_ids": [
+        "li-description"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.3,
+            0.8,
+            0.325
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-quantity",
+      "fieldtype": "line_item_quantity",
+      "line_item_id": 0,
+      "value": {
+        "kind": "decimal",
+        "value": "5"
+      },
+      "source_prediction_ids": [
+        "li-quantity"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.35,
+            0.8,
+            0.375
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-unit",
+      "fieldtype": "line_item_units_of_measure",
+      "line_item_id": 0,
+      "value": {
+        "kind": "text",
+        "value": "pack"
+      },
+      "source_prediction_ids": [
+        "li-unit"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.4,
+            0.8,
+            0.425
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-price",
+      "fieldtype": "line_item_unit_price_net",
+      "line_item_id": 0,
+      "value": {
+        "kind": "money",
+        "value": "2000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "li-price"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.45,
+            0.8,
+            0.475
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-amount",
+      "fieldtype": "line_item_amount_net",
+      "line_item_id": 0,
+      "value": {
+        "kind": "money",
+        "value": "10000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "li-amount"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.5,
+            0.8,
+            0.525
+          ]
+        }
+      ]
+    }
+  ],
+  "current_values": [
+    {
+      "field_id": "h-vendor",
+      "fieldtype": "vendor_name",
+      "line_item_id": null,
+      "value": {
+        "kind": "text",
+        "value": "North Paper Demo"
+      },
+      "source_prediction_ids": [
+        "h-vendor"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.05,
+            0.8,
+            0.075
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-id",
+      "fieldtype": "document_id",
+      "line_item_id": null,
+      "value": {
+        "kind": "text",
+        "value": "DEMO-001-CORRECTED"
+      },
+      "source_prediction_ids": [
+        "h-id"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.1,
+            0.8,
+            0.125
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-date",
+      "fieldtype": "date_issue",
+      "line_item_id": null,
+      "value": {
+        "kind": "date",
+        "value": "2026-11-26"
+      },
+      "source_prediction_ids": [
+        "h-date"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.15,
+            0.8,
+            0.175
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-currency",
+      "fieldtype": "currency_code_amount_due",
+      "line_item_id": null,
+      "value": {
+        "kind": "currency",
+        "value": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-currency"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.2,
+            0.8,
+            0.225
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-net",
+      "fieldtype": "amount_total_net",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "10000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-net"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.65,
+            0.8,
+            0.675
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-tax",
+      "fieldtype": "amount_total_tax",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "1500.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-tax"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.7,
+            0.8,
+            0.725
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-gross",
+      "fieldtype": "amount_total_gross",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "11500.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-gross"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.75,
+            0.8,
+            0.775
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "h-due",
+      "fieldtype": "amount_due",
+      "line_item_id": null,
+      "value": {
+        "kind": "money",
+        "value": "8000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "h-due"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.8,
+            0.8,
+            0.825
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-description",
+      "fieldtype": "line_item_description",
+      "line_item_id": 0,
+      "value": {
+        "kind": "text",
+        "value": "Printing paper"
+      },
+      "source_prediction_ids": [
+        "li-description"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.3,
+            0.8,
+            0.325
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-quantity",
+      "fieldtype": "line_item_quantity",
+      "line_item_id": 0,
+      "value": {
+        "kind": "decimal",
+        "value": "5"
+      },
+      "source_prediction_ids": [
+        "li-quantity"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.35,
+            0.8,
+            0.375
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-unit",
+      "fieldtype": "line_item_units_of_measure",
+      "line_item_id": 0,
+      "value": {
+        "kind": "text",
+        "value": "pack"
+      },
+      "source_prediction_ids": [
+        "li-unit"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.4,
+            0.8,
+            0.425
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-price",
+      "fieldtype": "line_item_unit_price_net",
+      "line_item_id": 0,
+      "value": {
+        "kind": "money",
+        "value": "2000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "li-price"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.45,
+            0.8,
+            0.475
+          ]
+        }
+      ]
+    },
+    {
+      "field_id": "li-amount",
+      "fieldtype": "line_item_amount_net",
+      "line_item_id": 0,
+      "value": {
+        "kind": "money",
+        "value": "10000.00",
+        "currency": "LKR"
+      },
+      "source_prediction_ids": [
+        "li-amount"
+      ],
+      "sources": [
+        {
+          "page_index": 0,
+          "bbox": [
+            0.1,
+            0.5,
+            0.8,
+            0.525
+          ]
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "event_id": "demo-correct-1",
+      "actor_id": "demo-reviewer",
+      "occurred_at": "2026-11-26T10:02:00Z",
+      "from_revision": 0,
+      "to_revision": 1,
+      "type": "correct",
+      "changes": [
+        {
+          "field_id": "h-id",
+          "before": {
+            "field_id": "h-id",
+            "fieldtype": "document_id",
+            "line_item_id": null,
+            "value": {
+              "kind": "text",
+              "value": "DEMO-001"
+            },
+            "source_prediction_ids": [
+              "h-id"
+            ],
+            "sources": [
+              {
+                "page_index": 0,
+                "bbox": [
+                  0.1,
+                  0.1,
+                  0.8,
+                  0.125
+                ]
+              }
+            ]
+          },
+          "after": {
+            "field_id": "h-id",
+            "fieldtype": "document_id",
+            "line_item_id": null,
+            "value": {
+              "kind": "text",
+              "value": "DEMO-001-CORRECTED"
+            },
+            "source_prediction_ids": [
+              "h-id"
+            ],
+            "sources": [
+              {
+                "page_index": 0,
+                "bbox": [
+                  0.1,
+                  0.1,
+                  0.8,
+                  0.125
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "event_id": "demo-verify-2",
+      "actor_id": "demo-reviewer",
+      "occurred_at": "2026-11-26T10:03:00Z",
+      "from_revision": 1,
+      "to_revision": 2,
+      "type": "verify"
+    }
+  ]
+}
