@@ -1,0 +1,64 @@
+# Credentials and machine-local configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Word reports stay local; progress reports live together in docs/progress
+*.[dD][oO][cC]
+*.[dD][oO][cC][xX]
+*.[dD][oO][cC][mM]
+*.[dD][oO][tT]
+*.[dD][oO][tT][xX]
+*.[dD][oO][tT][mM]
+~$*
+
+# Restricted datasets, model weights and local experiment outputs
+.local-data/
+.local-models/
+.local-runs/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.onnx
+
+# Generated document previews and private build assets
+.document-build/
+
+# Python environments, bytecode, caches and package outputs
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.tox/
+.nox/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+
+# JavaScript dependencies and generated build/test outputs
+node_modules/
+dist/
+build/
+coverage/
+.next/
+*.tsbuildinfo
+*.log
+
+# Editor temporary files and operating system artefacts
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
