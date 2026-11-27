@@ -1,0 +1,462 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:invoice-analysis:common:0.1.0",
+  "title": "Shared invoice definitions 0.1.0",
+  "$comment": "Review draft. Source positions use zero-based pages and normalised original rendered-page coordinates before crop, deskew or chunking.",
+  "$defs": {
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bbox": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4,
+          "items": false
+        }
+      },
+      "required": [
+        "page_index",
+        "bbox"
+      ]
+    },
+    "confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "score_type": {
+          "enum": [
+            "unavailable",
+            "heuristic",
+            "probability",
+            "logit"
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "score_type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "score_type": {
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "score_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "score_type": {
+                "const": "probability"
+              }
+            },
+            "required": [
+              "score_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "normalisedValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "decimal"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "money"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?(?![\\s\\S])"
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}(?![\\s\\S])"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "currency"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "date"
+            },
+            "value": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "currency"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        }
+      ]
+    },
+    "reviewField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+        },
+        "fieldtype": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])",
+          "maxLength": 128
+        },
+        "line_item_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/normalisedValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_prediction_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/location"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "field_id",
+        "fieldtype",
+        "line_item_id",
+        "value",
+        "source_prediction_ids",
+        "sources"
+      ]
+    },
+    "reviewEvent": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "event_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+            },
+            "occurred_at": {
+              "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/timestamp"
+            },
+            "from_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to_revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "type": {
+              "const": "correct"
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "field_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+                  },
+                  "before": {
+                    "anyOf": [
+                      {
+                        "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/reviewField"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "after": {
+                    "anyOf": [
+                      {
+                        "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/reviewField"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "field_id",
+                  "before",
+                  "after"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "event_id",
+            "actor_id",
+            "occurred_at",
+            "from_revision",
+            "to_revision",
+            "type",
+            "changes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "event_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+            },
+            "occurred_at": {
+              "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/timestamp"
+            },
+            "from_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to_revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "type": {
+              "const": "verify"
+            }
+          },
+          "required": [
+            "event_id",
+            "actor_id",
+            "occurred_at",
+            "from_revision",
+            "to_revision",
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "event_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+            },
+            "occurred_at": {
+              "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/timestamp"
+            },
+            "from_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to_revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "type": {
+              "const": "reopen"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "event_id",
+            "actor_id",
+            "occurred_at",
+            "from_revision",
+            "to_revision",
+            "type",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC3339 calendar timestamps with at most six fractional second digits; leap seconds are not supported.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[tT][0-9]{2}:[0-9]{2}:[0-5][0-9](\\.[0-9]{1,6})?([zZ]|[+-][0-9]{2}:[0-9]{2})(?![\\s\\S])"
+    }
+  }
+}

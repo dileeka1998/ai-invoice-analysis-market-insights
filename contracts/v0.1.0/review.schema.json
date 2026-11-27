@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:invoice-analysis:review:0.1.0",
+  "title": "Invoice review record 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "kind": {
+      "const": "review_record"
+    },
+    "review_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+    },
+    "extraction_run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+    },
+    "created_at": {
+      "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/timestamp"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "enum": [
+        "extracted",
+        "corrected",
+        "verified"
+      ]
+    },
+    "initial_values": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/reviewField"
+      },
+      "minItems": 0
+    },
+    "current_values": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/reviewField"
+      },
+      "minItems": 0
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/reviewEvent"
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "review_id",
+    "document_id",
+    "extraction_run_id",
+    "created_at",
+    "revision",
+    "status",
+    "initial_values",
+    "current_values",
+    "history"
+  ]
+}

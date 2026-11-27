@@ -1,0 +1,336 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:invoice-analysis:extraction:0.1.0",
+  "title": "Invoice extraction result 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "kind": {
+      "const": "extraction_result"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+    },
+    "created_at": {
+      "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/timestamp"
+    },
+    "data_origin": {
+      "enum": [
+        "fictional_example",
+        "docile",
+        "user_upload"
+      ]
+    },
+    "label_namespace": {
+      "const": "docile"
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+        },
+        "source_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "media_type": {
+          "type": "string",
+          "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+(?![\\s\\S])"
+        },
+        "page_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "page_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "completed",
+                  "failed",
+                  "unsupported"
+                ]
+              }
+            },
+            "required": [
+              "page_index",
+              "status"
+            ]
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "document_id",
+        "source_sha256",
+        "media_type",
+        "page_count",
+        "pages"
+      ]
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "ocr_rules",
+            "layoutlmv3"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+        },
+        "rules_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ocr": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "engine": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "input_sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "engine",
+            "revision",
+            "input_sha256"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "configuration_id",
+        "rules_revision",
+        "model_revision",
+        "ocr"
+      ]
+    },
+    "processing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "queued",
+            "processing",
+            "completed",
+            "partial",
+            "failed",
+            "unsupported"
+          ]
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/issue"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "status",
+        "errors",
+        "warnings"
+      ]
+    },
+    "predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "header_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/predictionField"
+          },
+          "minItems": 0
+        },
+        "line_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "line_item_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/predictionField"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "line_item_id",
+              "fields"
+            ]
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "header_fields",
+        "line_items"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "run_id",
+    "created_at",
+    "data_origin",
+    "label_namespace",
+    "document",
+    "method",
+    "processing",
+    "predictions"
+  ],
+  "$defs": {
+    "predictionField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+        },
+        "fieldtype": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])",
+          "maxLength": 128
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/location"
+        },
+        "confidence": {
+          "$ref": "urn:invoice-analysis:common:0.1.0#/$defs/confidence"
+        },
+        "use_only_for_ap": {
+          "type": "boolean"
+        },
+        "chunk_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*(?![\\s\\S])"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "field_id",
+        "fieldtype",
+        "text",
+        "source",
+        "confidence",
+        "use_only_for_ap",
+        "chunk_ids"
+      ]
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*(?![\\s\\S])"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "page_index"
+      ]
+    }
+  }
+}
