@@ -116,9 +116,14 @@ def validate_extraction(payload):
              'The selected method must record its rules/model revision.')
     _require(method['model_revision'] is None if method['name'] == 'ocr_rules' else method['rules_revision'] is None,
              'Method revision metadata must match the selected extraction approach.')
-    for issue in processing['errors'] + processing['warnings']:
-        if issue['page_index'] is not None:
-            _require(count is not None and issue['page_index'] < count, 'Issue refers to an unavailable page.')
+    for category in ['errors', 'warnings']:
+        for issue in processing[category]:
+            if issue['page_index'] is not None:
+                _require(count is not None and issue['page_index'] < count, 'Issue refers to an unavailable page.')
+            if issue['code'] == 'PAGE_NOT_ATTEMPTED':
+                _require(category == 'errors' and issue['page_index'] is not None
+                         and page_status.get(issue['page_index']) == 'failed',
+                         'PAGE_NOT_ATTEMPTED must be an error identifying a failed page.')
     all_fields = list(prediction_fields(payload))
     ids = [field['field_id'] for field, _ in all_fields]
     _require(len(ids) == len(set(ids)), 'Prediction field IDs must be unique across the document.')
@@ -154,6 +159,11 @@ def validate_extraction(payload):
         _require('pending' not in page_status.values(), 'Partial is terminal; unfinished pages remain processing.')
     if status in ['failed', 'unsupported']:
         _require('completed' not in page_status.values(), 'Use partial for a result with successfully processed pages.')
+        _require('pending' not in page_status.values(),
+                 'Terminal extraction cannot contain pending pages.')
+    if status == 'unsupported':
+        _require(all(value == 'unsupported' for value in page_status.values()),
+                 'Unsupported extraction needs unsupported page states when pages are known.')
     if doc['media_type'] in ['image/png', 'image/jpeg'] and count is not None:
         _require(count == 1, 'A supported raster image must represent one page.')
     return payload
@@ -185,6 +195,12 @@ def _review_values(values, extraction, raw):
                  'Review row assignment must match the field-label namespace.')
         _require(all(source in raw for source in field['source_prediction_ids']),
                  'Review references a nonexistent raw prediction.')
+        if fid in raw:
+            _require(field['source_prediction_ids'] == [fid],
+                     'Prediction-backed review fields must retain their originating prediction reference.')
+        else:
+            _require(not field['source_prediction_ids'],
+                     'Manual review fields cannot claim raw prediction references.')
         if field['value'] is not None:
             _require(field['value']['kind'] == expected_value_kind(field['fieldtype']),
                      'Normalised value kind does not match the field semantics.')

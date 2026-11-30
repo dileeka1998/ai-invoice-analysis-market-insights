@@ -1,6 +1,6 @@
 # Shared extraction and review contracts
 
-Version 0.1.0 is a review draft. It defines the transport format and reference consistency rules for the OCR/rules baseline, LayoutLMv3 extraction and invoice-review workflow. Start with [the review guide](../docs/CONTRACT_REVIEW.md) for a plain-language explanation.
+Version 0.1.0 is a review draft. It defines the transport format and reference consistency rules for the OCR/rules baseline, LayoutLMv3 extraction and invoice-review workflow.
 
 ## Structure
 
@@ -34,10 +34,12 @@ Coordinates refer to the original rendered source page before crop, deskew or ch
 | processing | Progress snapshot; no final predictions or terminal errors |
 | completed | Every page completed; input/OCR fingerprints present; no terminal errors |
 | partial | Successful and unsuccessful pages; structured error; no pending pages; predictions only on completed pages |
-| failed | No successfully processed pages or predictions; structured error |
-| unsupported | No successfully processed pages or predictions; structured unsupported-format error |
+| failed | No successfully processed or pending pages; no predictions; structured error |
+| unsupported | Known pages are all unsupported; no predictions; structured error explaining the unsupported input |
 
 If an otherwise completed run finds no fields, return an explicit NO_FIELDS_FOUND warning. Missing individual fields may be reported as warnings. Completion is not accuracy or business completeness. A partial result is inspectable but cannot be verified. Unsupported input can have unknown page_count and an empty pages list.
+
+Pages that have not yet been attempted may be pending only while the document is queued or processing. If a terminal run stops before attempting a known page, record that page as failed with a PAGE_NOT_ATTEMPTED error carrying its page index. This reserved code is valid only in errors and must identify a failed page; it cannot refer to a completed page, omit its index or appear only as a warning. Partial results can retain successful pages alongside failed or unsupported pages, but cannot contain pending pages. Do not export queued or processing snapshots as final benchmark results.
 
 ### Scores
 
@@ -53,6 +55,8 @@ A review binds to exactly one document_id and extraction_run_id. `initial_values
 - `verify`: sets status to verified. Processing must be completed, at least one value resolved, and populated values must have source locations. Money must have an explicit currency.
 - `reopen`: requires a verified record and a reason, then clears verification. A later correction and verification are separate events.
 
+Prediction-backed review fields retain exactly their own original field ID in source_prediction_ids. A correction cannot replace that origin with another existing prediction or clear it. Manual additions use a new field ID and an empty source_prediction_ids list, with source locations entered by the reviewer. Labels, row assignments, values and current source boxes may be corrected through the existing audit event; a source-box correction does not rewrite the original prediction location.
+
 Initial status is extracted at revision 0. Corrections/reopening produce corrected status. Each event increments the revision once. To add a missed field manually, use a new field ID, appropriate row group, source location and no invented raw-prediction reference.
 
 `validate_review(record, extraction)` checks source binding and event replay. `validate_review_update(previous, updated, extraction)` additionally rejects rewritten initial values or earlier events. The backend must supply the authoritative stored previous version, enforce actor permissions and reject stale writes transactionally; these are not authentication/database implementations.
@@ -62,6 +66,8 @@ Null optional values may remain in a verified record. Verification records revie
 ## DocILE format adapter
 
 `to_docile(extraction, "KILE")` exports header-field predictions; `to_docile(extraction, "LIR")` exports row fields and line_item_id. It preserves original text, location, score and AP flag in a document-ID mapping. It accepts extraction records only and never accesses current user corrections. A failed/unsupported result remains in the mapping with an empty prediction list rather than silently disappearing.
+
+The adapter rejects nonterminal queued/processing results and emits integer page/row identifiers. Its terminal exports passed sixteen round trips through the official Field/BBox format modules at revision 45f1f00d184664e23b0fb657574ce07b2bfac065. This checks format compatibility, not full benchmark compliance.
 
 The adapter does not compute metrics or establish official benchmark compliance. The study must still define eligible documents and target labels, keep failures in the evaluation policy, and run the official scorer. Raw text remains separate from normalised dates and amounts.
 
@@ -79,6 +85,8 @@ Currency codes, decimal strings, IDs, labels and fingerprints must match their w
 ```
 
 Input JSON rejects duplicate keys, NaN and Infinity. CLI validation messages identify structural rules without printing invoice values. This is not a logging system for the future application.
+
+Repeated schema construction remains unchanged: no performance bottleneck was established. DATA-05 will separate shared validation/serialization overhead from method-specific extraction time.
 
 All example invoices, IDs, scores, revisions and hashes are fictional placeholders. No dataset annotations, access token, model run or measured performance are represented by these examples.
 

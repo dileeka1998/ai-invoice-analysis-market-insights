@@ -175,7 +175,15 @@ class ContractTests(unittest.TestCase):
             validate_review(self.corrected, self.raw)
 
     def test_partial_cannot_be_verified(self):
-        raw=load_json(EXAMPLES/'extraction.partial.json');self.verified['extraction_run_id']=raw['run_id'];self.rejected_review(self.verified,raw)
+        raw = load_json(EXAMPLES / 'extraction.partial.json')
+        partial_review = deepcopy(self.corrected)
+        partial_review['extraction_run_id'] = raw['run_id']
+        validate_review(partial_review, raw)
+
+        partial_review['history'].append(deepcopy(self.verified['history'][1]))
+        partial_review.update(revision=2, status='verified')
+        with self.assertRaisesRegex(ContractError, 'Partial, failed or unsupported processing cannot be verified'):
+            validate_review(partial_review, raw)
 
     def test_verification_requires_money_currency(self):
         self.verified['initial_values'][4]['value']['currency']=None;self.verified['current_values'][4]['value']['currency']=None;self.rejected_review(self.verified)
