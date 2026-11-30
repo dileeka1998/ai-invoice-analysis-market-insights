@@ -1,0 +1,11 @@
+# Implementation progress
+
+[Project README](../../README.md)
+
+This index links implementation stages to their delivered code, runnable examples, tests and remaining boundaries. Each stage guide describes technical work that another developer can inspect and reproduce.
+
+| Stage | Delivered work | Run and test guide |
+| --- | --- | --- |
+| DATA-03 | Shared extraction and review schemas, semantic validation, raw DocILE export, fictional fixtures and automated tests | [DATA-03 Shared extraction and review contracts](DATA-03.md) |
+
+Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
