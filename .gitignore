@@ -16,7 +16,9 @@
 ~$*
 
 # Local progress, task planning, schedules and review records
-/docs/progress/
+/docs/progress/*
+!/docs/progress/README.md
+!/docs/progress/DATA-03.md
 /docs/history/
 /docs/TASKS.md
 /docs/BUILD_PLAN.md

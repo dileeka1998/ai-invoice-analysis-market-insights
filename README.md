@@ -11,6 +11,12 @@ The approved final-year development project combines a controlled invoice-extrac
 
 Application frameworks, the final OCR configuration and deployment have not yet been selected. Separate web, API and AI boundaries will live in this single repository when their implementation starts.
 
+## Implementation progress
+
+See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.
+
+- [DATA-03 Shared extraction and review contracts](docs/progress/DATA-03.md): what was implemented, environment setup, example commands, tests and expected outcomes.
+
 ## Download the research dataset
 
 From this repository in an interactive PowerShell terminal, run:
