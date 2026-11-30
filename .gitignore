@@ -15,6 +15,16 @@
 *.[dD][oO][tT][mM]
 ~$*
 
+# Local progress, task planning, schedules and review records
+/docs/progress/
+/docs/history/
+/docs/TASKS.md
+/docs/BUILD_PLAN.md
+/docs/THREE_WEEK_SCHEDULE*.md
+/docs/CONTRACT_REVIEW.md
+/docs/*COMPLETION_REVIEW.md
+/docs/REPOSITORY_LOCATION.md
+
 # Restricted datasets, model weights and local experiment outputs
 .local-data/
 .local-models/
