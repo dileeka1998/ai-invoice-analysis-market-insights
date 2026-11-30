@@ -1,0 +1,42 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "extraction_result",
+  "run_id": "demo-unsupported-run",
+  "created_at": "2026-11-26T10:00:00Z",
+  "data_origin": "fictional_example",
+  "label_namespace": "docile",
+  "document": {
+    "document_id": "fictional-invoice-001",
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "media_type": "application/octet-stream",
+    "page_count": null,
+    "pages": []
+  },
+  "method": {
+    "name": "ocr_rules",
+    "version": "demo-only",
+    "configuration_id": "demo-config",
+    "rules_revision": "fictional-rules-revision",
+    "model_revision": null,
+    "ocr": {
+      "engine": "docTR",
+      "revision": "fictional-ocr-revision",
+      "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "processing": {
+    "status": "unsupported",
+    "errors": [
+      {
+        "code": "UNSUPPORTED_FORMAT",
+        "message": "This file type is not supported.",
+        "page_index": null
+      }
+    ],
+    "warnings": []
+  },
+  "predictions": {
+    "header_fields": [],
+    "line_items": []
+  }
+}
