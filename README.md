@@ -31,11 +31,3 @@ With the contract-validation environment prepared as described in the contract g
 ```
 
 These checks use fictional records. They do not train a model or establish extraction accuracy. Model weights, restricted datasets, credentials and local run outputs stay outside Git.
-
-## Local progress records
-
-Record future progress in Markdown at `docs/progress/PROGRESS_LOG.md`. Keep dated outcomes, decisions, changed files, executed checks, outstanding work and relevant commit references there for final-report preparation.
-
-The progress folder, local task list, build plan, schedules and review notes are ignored by Git. They are available in the local working copy and are not part of the published repository. Earlier Word progress reports remain unchanged in `docs/progress/` as historical records; future entries use Markdown.
-
-Technical guides, schemas, tests, fictional examples and contract version history remain tracked.
