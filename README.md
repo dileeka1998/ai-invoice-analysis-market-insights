@@ -18,6 +18,7 @@ See the [stage index](docs/progress/README.md) for delivered work and reproducib
 
 - [DATA-03 Shared extraction and review contracts](docs/progress/DATA-03.md): what was implemented, environment setup, example commands, tests and expected outcomes.
 - [DATA-04 DocILE split audit and evaluation manifests](docs/progress/DATA-04.md) covers the frozen subsets, audit commands, and expected results.
+- [DATA-05 Scoring protocol and DocILE scorer check](docs/progress/DATA-05.md) covers scorer setup, run commands, and expected results.
 
 ## Download the research dataset
 
