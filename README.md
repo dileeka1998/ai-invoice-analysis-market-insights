@@ -8,6 +8,7 @@ The approved final-year development project combines a controlled invoice-extrac
 - [Field mappings](docs/FIELD_MAPPING.md): invoice labels, value types and normalisation distinctions.
 - [Dataset and compute setup](docs/DATASET_AND_COMPUTE.md): private DocILE acquisition and environment guidance.
 - [Data pilot](docs/DATA_PILOT.md): eligibility, provisional split rules, annotation coverage and research limitations.
+- The [scoring and measurement protocol](docs/EVALUATION_PROTOCOL.md) defines the planned comparison and reporting rules.
 
 Application frameworks, the final OCR configuration and deployment have not yet been selected. Separate web, API and AI boundaries will live in this single repository when their implementation starts.
 
