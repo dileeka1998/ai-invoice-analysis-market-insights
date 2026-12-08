@@ -6,13 +6,9 @@ from dataclasses import dataclass
 from itertools import groupby
 import re
 
-from research.data.shared_ocr import SharedOCR, Word
+from research.data.invoice_labels import HEADER_LABELS
+from research.data.shared_ocr import Box, SharedOCR, Word, covering_box
 
-Box = tuple[float, float, float, float]
-HEADER_LABELS = (
-    'document_id', 'vendor_name', 'date_issue', 'amount_total_gross', 'amount_due',
-    'currency_code_amount_due',
-)
 CURRENCY_CODE = r'(?<![A-Z])(?:AED|AUD|BRL|CAD|CHF|CNY|CZK|DKK|EUR|GBP|HKD|HUF|INR|JPY|LKR|MXN|NOK|NZD|PLN|SEK|SGD|USD|ZAR)(?![A-Z])'
 CURRENCY_MARK = rf'(?:{CURRENCY_CODE}|[$€£¥₹])'
 MONTH = r'(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
@@ -53,11 +49,6 @@ GENERIC_TOTAL = re.compile(
     re.I,
 )
 GENERIC_DATE = re.compile(r'^date\b', re.I)
-
-
-def covering_box(boxes: list[Box]) -> Box:
-    left, top, right, bottom = zip(*boxes)
-    return min(left), min(top), max(right), max(bottom)
 
 
 @dataclass(frozen=True)

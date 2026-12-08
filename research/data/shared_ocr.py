@@ -12,12 +12,13 @@ from research.data.prepare_docile_pilot import ROOT
 PREPARATION = ROOT / '.local-data/docile/preparation-v1'
 OCR_ENGINE = 'DocILE cached docTR'
 OCR_REVISION = 'shared-ocr-v1-original-geometry'
+Box = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
 class Word:
     text: str
-    bbox: tuple[float, float, float, float]
+    bbox: Box
     line_index: int = 0
 
     @property
@@ -31,7 +32,12 @@ class SharedOCR:
     input_sha256: str
 
 
-def read_bbox(coordinates) -> tuple[float, float, float, float]:
+def covering_box(boxes: list[Box]) -> Box:
+    left, top, right, bottom = zip(*boxes)
+    return min(left), min(top), max(right), max(bottom)
+
+
+def read_bbox(coordinates) -> Box:
     left, top, right, bottom = coordinates
     if not (0 <= left < right <= 1 and 0 <= top < bottom <= 1):
         raise ValueError('Expected a nonempty relative box within the page.')
