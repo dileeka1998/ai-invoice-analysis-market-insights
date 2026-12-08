@@ -39,7 +39,10 @@ def read_bbox(coordinates) -> tuple[float, float, float, float]:
 
 
 def load_ocr(path: Path) -> SharedOCR:
-    payload = path.read_bytes()
+    return decode_ocr(path.read_bytes())
+
+
+def decode_ocr(payload: bytes) -> SharedOCR:
     pages = []
     for index, page in enumerate(json.loads(payload)['pages']):
         if page['page_idx'] != index:

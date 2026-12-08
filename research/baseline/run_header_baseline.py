@@ -13,7 +13,7 @@ from uuid import uuid4
 from contracts.validate import ContractError, validate_extraction
 from research.baseline.header_rules import HEADER_LABELS, extract_headers
 from research.data.prepare_docile_pilot import ROOT, write_json
-from research.data.shared_ocr import OCR_ENGINE, OCR_REVISION, PREPARATION, fitting_pilot_ids, load_ocr
+from research.data.shared_ocr import OCR_ENGINE, OCR_REVISION, PREPARATION, SharedOCR, fitting_pilot_ids, load_ocr
 
 RULES_REVISION = 'base01-header-rules-v1'
 
@@ -24,13 +24,17 @@ def extract_pdf(document_id: str, pdf_path: Path, ocr_path: Path, run_id: str) -
     fields = extract_headers(ocr)
     with pdf_path.open('rb') as stream:
         source_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
+    return build_record(document_id, run_id, source_hash, ocr, fields, [], RULES_REVISION)
 
+
+def build_record(document_id: str, run_id: str, source_hash: str, ocr: SharedOCR,
+                 headers: list[dict], line_items: list[dict], rules_revision: str) -> dict:
     page_count = len(ocr.pages)
     warnings = []
-    if not fields:
+    if not headers and not line_items:
         warnings.append({
             'code': 'NO_FIELDS_FOUND', 'page_index': None,
-            'message': 'No supported header fields met the rules.',
+            'message': 'No supported invoice fields met the rules.',
         })
     return validate_extraction({
         'schema_version': '0.1.0', 'kind': 'extraction_result',
@@ -43,11 +47,11 @@ def extract_pdf(document_id: str, pdf_path: Path, ocr_path: Path, run_id: str) -
         },
         'method': {
             'name': 'ocr_rules', 'version': '1',
-            'configuration_id': RULES_REVISION, 'rules_revision': RULES_REVISION, 'model_revision': None,
+            'configuration_id': rules_revision, 'rules_revision': rules_revision, 'model_revision': None,
             'ocr': {'engine': OCR_ENGINE, 'revision': OCR_REVISION, 'input_sha256': ocr.input_sha256},
         },
         'processing': {'status': 'completed', 'errors': [], 'warnings': warnings},
-        'predictions': {'header_fields': fields, 'line_items': []},
+        'predictions': {'header_fields': headers, 'line_items': line_items},
     })
 
 
