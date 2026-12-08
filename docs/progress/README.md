@@ -10,5 +10,6 @@ This index links implementation stages to their delivered code, runnable example
 | DATA-04 | DocILE split and duplicate audits, frozen unseen-layout and familiar-layout evaluation manifests | [DATA-04 DocILE split audit and evaluation manifests](DATA-04.md) |
 | DATA-05 | Draft comparison protocol and fictional scorer check | [DATA-05 Scoring protocol and DocILE scorer check](DATA-05.md) |
 | BASE-01 | OCR and position rules for six header fields | [BASE-01 Header baseline and fitting pilot](../HEADER_BASELINE.md) |
+| BASE-02 | OCR line-item grouping and development scoring | [BASE-02 Line-item baseline and development scoring](../LINE_ITEM_BASELINE.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
