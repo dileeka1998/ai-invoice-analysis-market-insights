@@ -19,6 +19,7 @@
 /docs/progress/*
 !/docs/progress/README.md
 !/docs/progress/DATA-03.md
+!/docs/progress/DATA-04.md
 /docs/history/
 /docs/TASKS.md
 /docs/BUILD_PLAN.md

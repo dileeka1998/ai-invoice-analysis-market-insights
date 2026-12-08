@@ -7,5 +7,6 @@ This index links implementation stages to their delivered code, runnable example
 | Stage | Delivered work | Run and test guide |
 | --- | --- | --- |
 | DATA-03 | Shared extraction and review schemas, semantic validation, raw DocILE export, fictional fixtures and automated tests | [DATA-03 Shared extraction and review contracts](DATA-03.md) |
+| DATA-04 | DocILE split and duplicate audits, frozen unseen-layout and familiar-layout evaluation manifests | [DATA-04 DocILE split audit and evaluation manifests](DATA-04.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
