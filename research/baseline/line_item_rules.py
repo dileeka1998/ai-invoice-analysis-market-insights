@@ -7,14 +7,10 @@ from dataclasses import dataclass
 from itertools import pairwise
 import re
 
-from research.baseline.header_rules import AMOUNT_VALUE, Box, Line, covering_box
-from research.data.shared_ocr import SharedOCR, Word
+from research.baseline.header_rules import AMOUNT_VALUE, Line
+from research.data.invoice_labels import AMOUNT, DESCRIPTION, LINE_ITEM_LABELS, PRICE, QUANTITY
+from research.data.shared_ocr import Box, SharedOCR, Word, covering_box
 
-DESCRIPTION, QUANTITY, PRICE, AMOUNT = (
-    'line_item_description', 'line_item_quantity',
-    'line_item_unit_price_gross', 'line_item_amount_gross',
-)
-LINE_ITEM_LABELS = (DESCRIPTION, QUANTITY, PRICE, AMOUNT)
 IGNORED = 'ignored'
 # Recognise non-target columns so their content cannot bleed into a target cell.
 HEADING_PHRASES = {

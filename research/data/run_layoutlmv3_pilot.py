@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
-import hashlib
 from importlib.metadata import version
 import json
 import math
@@ -15,15 +13,11 @@ from time import perf_counter
 from uuid import uuid4
 
 from research.data.prepare_docile_pilot import ROOT, write_json
-from research.data.shared_ocr import (
-    OCR_ENGINE, OCR_REVISION, PREPARATION, fitting_pilot_ids, load_ocr, read_bbox,
-)
+from research.data.shared_ocr import PREPARATION, covering_box, fitting_pilot_ids, load_ocr, read_bbox
+from research.model.layoutlmv3_inputs import MAX_TOKENS, MODEL_DIR, MODEL_ID, REVISION, pdf_page_image
+from research.model.layoutlmv3_output import model_record
 
-MODEL_ID = 'microsoft/layoutlmv3-base'
-REVISION = 'cfbbbff0762e6aab37086fdd4739ad14fe7d5db4'
-MODEL_DIR = ROOT / '.local-models' / REVISION
 SEED = 20261130
-MAX_TOKENS = 512
 TARGET = 'document_id'
 LEARNING_RATE = 1e-4
 
@@ -106,10 +100,7 @@ def predict_fields(words, word_ids, probabilities):
                 'field_id': f'pilot-{len(fields)}',
                 'fieldtype': TARGET,
                 'text': ' '.join(words[i].text for i in span),
-                'source': {'page_index': 0, 'bbox': [
-                    min(box[0] for box in boxes), min(box[1] for box in boxes),
-                    max(box[2] for box in boxes), max(box[3] for box in boxes),
-                ]},
+                'source': {'page_index': 0, 'bbox': list(covering_box(boxes))},
                 'confidence': {'value': min(positive[i] for i in span), 'score_type': 'probability'},
                 'use_only_for_ap': False,
                 'chunk_ids': ['page-0-chunk-0'],
@@ -119,33 +110,11 @@ def predict_fields(words, word_ids, probabilities):
 
 
 def extraction_record(run_id, doc, pdf, ocr, fields):
-    warnings = [{
-        'code': 'FEASIBILITY_ONLY', 'page_index': 0,
-        'message': 'Single document-ID head after one step on the same fitting page.',
-    }]
-    if not fields:
-        warnings.append({
-            'code': 'NO_FIELDS_FOUND', 'page_index': 0,
-            'message': 'The pilot head did not predict a document ID.',
-        })
-    return {
-        'schema_version': '0.1.0', 'kind': 'extraction_result',
-        'run_id': run_id, 'created_at': datetime.now(timezone.utc).isoformat(),
-        'data_origin': 'docile', 'label_namespace': 'docile',
-        'document': {
-            'document_id': doc, 'source_sha256': hashlib.sha256(pdf).hexdigest(),
-            'media_type': 'application/pdf', 'page_count': 1,
-            'pages': [{'page_index': 0, 'status': 'completed'}],
-        },
-        'method': {
-            'name': 'layoutlmv3', 'version': version('transformers'),
-            'configuration_id': 'data02-cpu-document-id-v1',
-            'model_revision': f'{MODEL_ID}@{REVISION}', 'rules_revision': None,
-            'ocr': {'engine': OCR_ENGINE, 'revision': OCR_REVISION, 'input_sha256': ocr.input_sha256},
-        },
-        'processing': {'status': 'completed', 'errors': [], 'warnings': warnings},
-        'predictions': {'header_fields': fields, 'line_items': []},
-    }
+    return model_record(
+        run_id, doc, pdf, ocr, {'header_fields': fields, 'line_items': []}, 'data02-cpu-document-id-v1',
+        'Single document-ID head after one step on the same fitting page.',
+        'The pilot head did not predict a document ID.',
+    )
 
 
 def peak_working_set_bytes() -> int:
@@ -158,9 +127,7 @@ def peak_working_set_bytes() -> int:
 
 
 def run_step(pilot, documents, report, threads):
-    import pymupdf
     import torch
-    from PIL import Image
     from transformers import (
         LayoutLMv3ForTokenClassification, LayoutLMv3ImageProcessor, LayoutLMv3TokenizerFast,
     )
@@ -175,11 +142,7 @@ def run_step(pilot, documents, report, threads):
     )
     doc, ocr, labels, inputs = select_page(pilot, documents, tokenizer)
     pdf = (pilot / 'pdfs' / f'{doc}.pdf').read_bytes()
-    with pymupdf.open(stream=pdf, filetype='pdf') as source:
-        if len(source) != len(ocr.pages):
-            raise ValueError('PDF and OCR page counts disagree.')
-        pixmap = source[0].get_pixmap(dpi=144, colorspace=pymupdf.csRGB, alpha=False)
-        image = Image.frombytes('RGB', (pixmap.width, pixmap.height), pixmap.samples)
+    image = pdf_page_image(pdf, page_index=0, expected_pages=len(ocr.pages))
 
     word_ids = inputs.word_ids()
     model_inputs = dict(inputs)
