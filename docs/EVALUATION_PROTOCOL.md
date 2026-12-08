@@ -69,22 +69,7 @@ Use batch size one, a single inference worker and at most four CPU threads for b
 
 ## Verify the scorer on fictional invoices
 
-From the repository root in PowerShell, create a separate scoring environment if it does not already exist:
-
-```powershell
-py -3.14 -m venv .venv-data05
-.\.venv-data05\Scripts\python.exe -m pip install docile-benchmark==0.3.5 -r requirements-contracts.lock
-```
-
-If VS Code reports an unresolved `docile.dataset` import, run **Python: Select Interpreter** in the Command Palette and choose `.venv-data05\Scripts\python.exe` for the repository folder. [VS Code Python environments](https://code.visualstudio.com/docs/python/environments#_select-an-environment)
-
-Run the check:
-
-```powershell
-.\.venv-data05\Scripts\python.exe -m research.evaluation.check_docile_scorer
-```
-
-Expect LIR F1 of 1.0 for correct rows and renumbered rows, 0.5 when the quantities are assigned to the wrong rows, and 0.0 for a failed extraction. The wrong-text case preserves localization F1 of 1.0 and yields 0.75 when the official exact-text comparison is enabled. The fixture uses synthetic character positions and requires no archive or model weights. [Fictional scorer check](../research/evaluation/check_docile_scorer.py)
+The fictional check exercises DocILE LIR row matching, exact-text comparison, and empty predictions through the DATA-03 adapter. See the [DATA-05 run guide](progress/DATA-05.md#run-the-checks) for environment setup, commands, and expected counts.
 
 ## Before final scoring
 
