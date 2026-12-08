@@ -7,15 +7,15 @@ Recorded: 9 November 2026. This is a training-data feasibility profile, not a mo
 | Item | Observed count |
 | --- | ---: |
 | Released training documents | 5,180 |
-| Released validation IDs reserved | 500 |
-| Validation annotation files opened | 0 |
+| Released validation IDs reserved during preparation | 500 |
+| Validation annotation files opened during preparation | 0 |
 | English tax invoices in released training | 3,512 |
 | Tax invoices with line-item annotations | 3,278 |
 | Provisional invoice fitting documents | 2,985 |
 | Provisional invoice tuning documents | 527 |
 | Pilot invoices selected from fitting portion | 12 |
 
-The 500 reserved IDs represent business documents, not 500 confirmed invoices. Their invoice eligibility and unseen-layout membership will be determined using a policy frozen before final scoring. Reading split ID lists is distinct from reading validation annotations.
+The 500 reserved IDs cover the released business-document validation split. DATA-04 applies the same English tax invoice rule to that split before final scoring.
 
 The released training collection also contains orders, purchase orders, receipts, proformas, utility bills, sales orders, credit notes and debit notes. Initial eligibility is explicitly `document_type == tax_invoice` and `language == eng`. Do not train on every released training document by default.
 
@@ -25,9 +25,44 @@ All 5,180 released training documents are labelled English in their metadata. Th
 
 The preparation script uses seed 20261109 and a deterministic group order. Documents with a shared layout ID or shared (source, original filename) are linked into connected components. Entire components go into either fitting or tuning; the target tuning proportion is 15%, achieved here with 527 documents. This also handles transitive links between layouts and original files.
 
-The pilot is a subset of fitting data and is disjoint from tuning and all reserved validation IDs. It is not an evaluation set. The released validation annotations have not been opened. The original archive remains intact; only pilot resources were extracted.
+The pilot is a subset of fitting data and is disjoint from tuning and all reserved validation IDs. Preparation extracted only pilot resources and left the original archive intact.
 
-These manifests are provisional, not frozen. PDF-content duplicate checks and a cross-release metadata/layout audit are still pending. Matching file IDs alone cannot rule out visually or byte-identical document content. Do not describe leakage prevention as complete before those checks.
+The initial DATA-04 audit matched the provisional manifests to the archive's released split lists and confirmed that no connected layout or source-file group spans fitting and tuning. It found zero byte-identical PDF groups across all 5,680 released PDFs using SHA-256. This initial check opened zero reserved annotations.
+
+Run the read-only audit from the repository root:
+
+```powershell
+py -m research.data.audit_docile_splits
+```
+
+The audit prints aggregate counts for manifest membership, layout and source-file overlap within the eligible training population, and exact PDF duplicates across the release.
+
+### Evaluation subset policy
+
+- A reserved invoice is eligible when its metadata has `document_type == tax_invoice` and `language == eng`. The audit reads the reserved annotation files because DocILE stores this metadata alongside field labels. It uses only layout, source, eligibility and page-count metadata from those files. It does not use field labels or run an extractor or scorer.
+- A reserved invoice has a familiar layout when its layout ID or original source file links it, directly or transitively, to the fitting or tuning set. The primary subset requires a known layout ID with no such link. The secondary subset contains familiar layouts. Both subsets exclude duplicate candidates.
+- The duplicate screen compares eligible reserved invoices and all fitting and tuning invoices. It hashes ordered grayscale page renders at 72 DPI. It also flags a pair when its normalized OCR transcripts match with at least 50 alphanumeric characters and every corresponding page's 128-bit difference hash differs by at most four bits. The OCR rule can miss copies with recognition or content changes, and visual fingerprints can change with crops or rotation.
+- Reserved duplicate candidates are quarantined. A fitting/tuning visual duplicate or a cross-split exact PDF duplicate requires review before publication of frozen manifests.
+
+Run the full evaluation audit with the DATA-02 Python environment, which provides PyMuPDF and Pillow:
+
+```powershell
+.\.venv-data02\Scripts\python.exe -m research.data.freeze_docile_evaluation
+```
+
+The audit writes its report and reserved ID manifests to the ignored `.local-data/docile/evaluation-v1/` directory. It fingerprints the input archive and source ID sets and refuses to overwrite an existing output directory.
+
+### Frozen evaluation subsets
+
+| Reserved population | Documents |
+| --- | ---: |
+| Released reserved split | 500 |
+| Eligible English tax invoices | 338 |
+| Primary unseen-layout subset | 91 |
+| Secondary familiar-layout subset | 247 |
+| Eligible reserved invoices quarantined by the duplicate screen | 0 |
+
+The freeze run screened 3,850 PDFs using PyMuPDF 1.27.2.2 and Pillow 12.1.1. It flagged one pair within fitting, outside the pilot. It flagged zero pairs across splits. The primary and secondary sets are disjoint and cover all eligible reserved invoices. The primary set has no layout or source-file group in common with fitting or tuning under the documented grouping rules.
 
 ## Annotation coverage and semantic distinctions
 
@@ -82,7 +117,7 @@ Keep all these files outside Git. Only scripts, policies and this aggregate repo
 
 ## Next milestone
 
-Define the prediction contract, finalise supported labels and pilot a model forward/backward step using only fitting pilot documents. Prepare the training environment separately from the general-purpose Python used for these standard-library scripts. Then complete the duplicate audit and freeze the experimental protocol before developing against or scoring the reserved evaluation portion.
+Use DATA-05 to define the supported labels, metrics, matching and resource measurement rules before final scoring.
 
 Official annotation schema: https://github.com/rossumai/docile/blob/main/docile/dataset/document_annotation.py
 Official loading and sampling guide: https://github.com/rossumai/docile/blob/main/tutorials/load_and_sample_dataset.md
