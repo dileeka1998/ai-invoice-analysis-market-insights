@@ -31,6 +31,7 @@ class SharedOCRTests(unittest.TestCase):
         self.assertEqual(result.input_sha256, hashlib.sha256(payload).hexdigest())
         words = result.pages[0]
         self.assertEqual([word.text for word in words], ['DEMO', '01', 'total'])
+        self.assertEqual([word.line_index for word in words], [0, 0, 1])
         self.assertEqual(words[0].layoutlm_box, [150, 100, 200, 200])
 
         labels = label_words(words, [
