@@ -87,7 +87,7 @@ def assemble_predictions(spans: list[Span]) -> dict:
 
 
 def model_record(run_id: str, document_id: str, pdf: bytes, ocr: SharedOCR, predictions: dict,
-                 configuration_id: str, warning: str, empty_message: str) -> dict:
+                 configuration_id: str, warning: str, empty_message: str, model_revision: str | None = None) -> dict:
     """Build the shared contract envelope for an entirely processed fitting PDF."""
     warnings = [{'code': 'FEASIBILITY_ONLY', 'page_index': 0, 'message': warning}]
     if not (predictions['header_fields'] or predictions['line_items']):
@@ -104,7 +104,7 @@ def model_record(run_id: str, document_id: str, pdf: bytes, ocr: SharedOCR, pred
         'method': {
             'name': 'layoutlmv3', 'version': version('transformers'),
             'configuration_id': configuration_id,
-            'model_revision': f'{MODEL_ID}@{REVISION}', 'rules_revision': None,
+            'model_revision': model_revision or f'{MODEL_ID}@{REVISION}', 'rules_revision': None,
             'ocr': {'engine': OCR_ENGINE, 'revision': OCR_REVISION, 'input_sha256': ocr.input_sha256},
         },
         'processing': {'status': 'completed', 'errors': [], 'warnings': warnings},

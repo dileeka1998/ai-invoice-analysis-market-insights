@@ -12,5 +12,6 @@ This index links implementation stages to their delivered code, runnable example
 | BASE-01 | OCR and position rules for six header fields | [BASE-01 Header baseline and fitting pilot](../HEADER_BASELINE.md) |
 | BASE-02 | OCR line-item grouping and development scoring | [BASE-02 Line-item baseline and development scoring](../LINE_ITEM_BASELINE.md) |
 | MODEL-01 | LayoutLMv3 invoice labels, field head, and spatial row grouping | [MODEL-01 LayoutLMv3 invoice labels and extraction records](../MODEL_INVOICE_EXTRACTION.md) |
+| MODEL-02 | Bounded LayoutLMv3 fine-tuning, checkpoint reload, and development scoring | [MODEL-02 LayoutLMv3 fine-tuning and development scoring](../MODEL_FINE_TUNING.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
