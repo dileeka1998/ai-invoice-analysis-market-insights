@@ -21,7 +21,8 @@ h1, h2, p { margin-top: 0; }
 h1 { letter-spacing: -.06em; font-size: clamp(2.65rem, 6vw, 4.8rem); line-height: .98; margin-bottom: 2.25rem; }
 h2 { font-size: 2.35rem; letter-spacing: -.055em; margin-bottom: 1rem; }
 .brand { display: inline-flex; align-items: center; gap: .75rem; font-weight: 700; letter-spacing: -.02em; }
-.brand-mark { display: inline-block; width: 1.1rem; height: 1.35rem; border: 2px solid #35bb95; border-radius: .17rem; position: relative; }
+.brand-name { min-inline-size: 0; overflow-wrap: anywhere; }
+.brand-mark { display: inline-block; flex: none; width: 1.1rem; height: 1.35rem; border: 2px solid #35bb95; border-radius: .17rem; position: relative; }
 .brand-mark::after { content: ""; position: absolute; inset: .31rem .17rem .28rem; border-block: 2px solid #35bb95; }
 .primary { background: var(--accent); color: #fff; border: 0; border-radius: .55rem; padding: .8rem 1.1rem; font-weight: 650; }
 .primary:hover { background: #004b3a; }

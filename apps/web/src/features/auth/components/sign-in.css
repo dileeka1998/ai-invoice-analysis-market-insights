@@ -3,7 +3,7 @@
   color: #fff; padding: clamp(2rem, 7vw, 7rem); display: flex; flex-direction: column; justify-content: space-between;
   background: radial-gradient(ellipse at 18% 82%, #164339, var(--ink) 64%); gap: 6rem;
 }
-.welcome h1 { font-size: clamp(3.25rem, 7.4vw, 7.25rem); margin-bottom: 1.35rem; }
+.welcome h1 { font-size: clamp(2.8rem, 4.6vw, 5.5rem); margin-bottom: 1.35rem; }
 .welcome p { margin-bottom: 0; color: #d4e0dd; line-height: 1.55; }
 .sign-in-form { display: grid; place-items: center; padding: 3rem 1.5rem; }
 .sign-in-form form { width: min(100%, 26rem); display: grid; gap: 1.15rem; }
@@ -15,5 +15,5 @@
 @media (max-width: 760px) {
   .sign-in { display: block; }
   .welcome { gap: 2.75rem; }
-  .welcome h1 { font-size: 3.4rem; }
+  .welcome h1 { font-size: clamp(2.8rem, 8vw, 3.4rem); }
 }

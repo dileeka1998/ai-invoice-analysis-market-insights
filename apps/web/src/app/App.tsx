@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { getSession, signOut } from '../features/auth/api/session';
 import type { User } from '../features/auth/api/session';
 import { SignIn } from '../features/auth/components/SignIn';
-import { InvoiceWorkspace } from '../features/invoices/components/InvoiceWorkspace';
 import { ApiError } from '../shared/api/client';
 import { Brand } from '../shared/ui/Brand';
+import { Workspace } from './Workspace';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -39,6 +39,6 @@ export function App() {
   </main>;
   if (user === undefined) return <main className="gate"><Brand /><p role="status">Loading workspace…</p></main>;
   return user
-    ? <InvoiceWorkspace key={user.email} user={user} onSignOut={leave} onSessionExpired={clearUser} />
+    ? <Workspace key={user.email} user={user} onSignOut={leave} onSessionExpired={clearUser} />
     : <SignIn onSignIn={setUser} focusHeading={restoreSignInFocus} />;
 }
