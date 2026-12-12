@@ -33,3 +33,5 @@ The first paired check used four single-page invoices above the token limit and 
 A second check selected two tuning invoices with annotated descriptions spanning window ownership boundaries. Both modes missed all four of those descriptions and produced identical predictions. Two of the missed descriptions had words on the same OCR line at the ownership boundary. None triggered the alternate-window confidence rule. The tuning scan found no annotated cross-page row in the selected field set.
 
 The fictional regressions cover recovery of an omitted word, removal of an exact duplicate, a cross-page continuation, and rejection of false merges. The observed tuning results leave boundary recovery as an open issue and cross-page row joining verified with fictional data only.
+
+The [boundary troubleshooting notes](MODEL_BOUNDARY_TROUBLESHOOTING.md) record the overlap replay, the BIO decoder diagnosis, and the rejected geometry candidate.
