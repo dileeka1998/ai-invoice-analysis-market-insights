@@ -14,6 +14,8 @@ The approved final-year development project combines a controlled invoice-extrac
 
 APP-01 includes the React workspace, NestJS API, and MySQL database. The [application foundation guide](docs/APPLICATION_FOUNDATION.md) explains how to start the local Compose stack, sign in with either fictional account, and verify invoice permissions. The Python extraction worker boundary is documented under [services/extraction](services/extraction/README.md).
 
+APP-02 adds the [invoice upload and job workflow](docs/INVOICE_UPLOAD_JOBS.md), including a read-only OpenUI brief for queued uploads.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

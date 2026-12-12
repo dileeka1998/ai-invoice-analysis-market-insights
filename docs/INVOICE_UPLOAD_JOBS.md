@@ -1,0 +1,53 @@
+# APP-02 Invoice uploads and processing jobs
+
+[Stage index](progress/README.md) · [APP-01 application setup](APPLICATION_FOUNDATION.md)
+
+The sign-in page and browser title use the **ai-invoice-analysis-market-insights** project name. Signed-in users can switch between **Invoices** and **Uploads**.
+
+## Upload and job behavior
+
+- Upload one PDF, scanned PNG, or phone-photo JPEG at a time, up to 10 MiB. The API checks the file signature and matching extension and treats the multipart MIME type as advisory. This is an intake check. The extraction worker will decode the stored document in APP-03. The private file data stays in MySQL with its job and owner. The public API returns the job status and metadata. [NestJS file uploads](https://docs.nestjs.com/techniques/file-upload) · [OWASP upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+- The API scopes job queries to the signed-in user. A foreign job ID produces the same 404 response as a missing job. Uploads and brief requests use the existing session and origin guards.
+- Upload requests carry a UUID in `Idempotency-Key`. The database enforces uniqueness per user, and a retry with the same filename and bytes returns the existing job. Reusing that key with different content or a different filename returns HTTP 409. The form retains the key when retrying the selected file.
+- APP-02 inserts jobs as **Queued**. Each job has a progress bar for the stored, processing, and completed stages. A queued job shows that the file is stored and waiting for extraction. The bar reports stages, so its fill represents milestones. A processing deadline affects only jobs that have entered processing. A queued job remains queued until a worker can claim it in APP-03.
+
+## OpenUI upload brief
+
+Select a job and choose **Generate upload brief**. The React feature renders OpenUI Lang using a small library of registered components for status, file details, and next steps. Invoice values and status come from the authorized job record. Generated layouts can arrange those components within the allowed templates. The renderer loads when a brief is requested. [OpenUI React renderer](https://www.openui.com/docs/surfaces/react) · [OpenUI component definitions](https://www.openui.com/docs/openui-lang/defining-components)
+
+The default preview uses a local OpenUI Lang layout. To enable model-generated layouts, set the following values in the local `.env` and recreate the API container. The base URL should include the provider's API prefix, for example `https://provider.example/v1`. The API appends `/chat/completions`. Supply a key only if your provider requires it.
+
+```dotenv
+OPENUI_API_BASE_URL=
+OPENUI_MODEL=
+OPENUI_API_KEY=
+```
+
+The provider receives the job status and the fixed layout instructions. File bytes, names, account details, and invoice contents stay in the application. If the provider fails or returns a layout outside the allowed set, the local layout appears.
+
+## Run and check manually
+
+With Docker Desktop running and the APP-01 `.env` already set up, run from the repository root:
+
+```powershell
+docker compose up --build --detach --wait
+```
+
+Open [the local workspace](http://127.0.0.1:8080) and sign in using the two fictional users in the [APP-01 guide](APPLICATION_FOUNDATION.md).
+
+1. Check that the sign-in screen shows the new project name.
+2. As Alice, choose **Uploads** and upload a PDF, PNG, or JPEG. Confirm the job is **Queued** and survives a page refresh.
+3. Select the job and generate its brief. Confirm the status, file details, and next step agree with the job list.
+4. Try an unsupported file with a `.pdf` extension. Confirm that the API rejects its contents and that the list does not gain a job.
+5. Sign in as Bob. Alice's upload should be absent. An authenticated request to Alice's job URL should return 404.
+
+Run the API tests and build the frontend:
+
+```powershell
+npm --prefix apps/api test
+npm --prefix apps/web run build
+```
+
+The API tests live with the APP-01 access tests and cover idempotent retries, supported and rejected uploads, ownership, timeout display, and the optional OpenUI provider path using a local test double. The feature code lives in `apps/api/src/jobs/` and `apps/web/src/features/jobs/`.
+
+The implementation check used native MySQL 8.0 and Chrome against the built React app. It verified persisted upload bytes, cross-user isolation, the local OpenUI rendering, and the new landing page.
