@@ -18,6 +18,7 @@ class Span:
     page_index: int
     words: tuple[Word, ...]
     confidence: float
+    chunk_ids: tuple[str, ...] = ()
 
     @property
     def y_centre(self) -> float:
@@ -34,9 +35,14 @@ def decode_page(words, word_ids, probabilities, page_index: int) -> list[Span]:
     if len(word_ids) != len(probabilities):
         raise ValueError('Token predictions and OCR word IDs have different lengths.')
     positions = first_subword_positions(word_ids, len(words))
+    return decode_words(words, [probabilities[position] for position in positions], page_index)
+
+
+def decode_words(words, word_probabilities, page_index: int, word_chunks: list[str] | None = None) -> list[Span]:
+    if len(words) != len(word_probabilities) or (word_chunks is not None and len(word_chunks) != len(words)):
+        raise ValueError('Word predictions and provenance must align with the OCR words.')
     winners = []
-    for position in positions:
-        row = probabilities[position]
+    for row in word_probabilities:
         if len(row) != len(FIELD_TYPES) or any(len(scores) != TAG_COUNT for scores in row):
             raise ValueError('Model output has an unexpected field or BIO tag count.')
         winners.append([max(enumerate(scores), key=lambda pair: pair[1]) for scores in row])
@@ -49,7 +55,8 @@ def decode_page(words, word_ids, probabilities, page_index: int) -> list[Span]:
         tags = [row[column] for row in winners] + [(OUTSIDE, 0.0)]
         for index, (tag, score) in enumerate(tags):
             if tag in (BEGIN, OUTSIDE) and start is not None:
-                spans.append(Span(kind, page_index, tuple(words[start:index]), min(scores)))
+                chunks = tuple(dict.fromkeys(word_chunks[start:index])) if word_chunks is not None else ()
+                spans.append(Span(kind, page_index, tuple(words[start:index]), min(scores), chunks))
                 start, scores = None, []
             if tag != OUTSIDE:
                 if start is None:
@@ -70,7 +77,7 @@ def assemble_predictions(spans: list[Span]) -> dict:
                 'bbox': list(covering_box([word.bbox for word in span.words])),
             },
             'confidence': {'value': span.confidence, 'score_type': 'probability'},
-            'use_only_for_ap': False, 'chunk_ids': [f'page-{span.page_index}-chunk-0'],
+            'use_only_for_ap': False, 'chunk_ids': list(span.chunk_ids or (f'page-{span.page_index}-chunk-0',)),
         }
         if span.fieldtype in HEADER_LABELS:
             headers.append(field)
