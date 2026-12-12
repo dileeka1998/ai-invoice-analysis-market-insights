@@ -1,0 +1,12 @@
+{
+  "dataset": "drew-ipp/invoice-extraction-benchmark",
+  "revision": "446bab08662790cb39457792243bff5704373b95",
+  "manifest_sha256": "85375e5740cfa68aa2133fe00bd7cda90857ccdc0905f92d9db26f6238a65958",
+  "regression": [],
+  "holdout": [
+    "multipage-2p-za-1",
+    "multipage-3p-gb-4",
+    "multipage-4p-za-5",
+    "multipage-5p-de-6"
+  ]
+}
