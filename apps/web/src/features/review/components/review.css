@@ -134,6 +134,7 @@
 .review-editor > p { margin: .85rem .95rem; font-size: .9rem; color: var(--muted); }
 .review-line-item + .review-line-item { box-shadow: inset 0 1px 0 var(--line); }
 .review-line-item legend { font-size: .78rem; color: var(--muted); }
+.review-recovered-note { font-weight: 500; }
 .review-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8rem), 1fr)); gap: .65rem; }
 .review-line-item .review-field-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .review-field[data-multiline="true"] { grid-column: 1 / -1; }
@@ -184,3 +185,37 @@
   .review-title h1 { font-size: 1.35rem; }
   .review-actions .primary { padding-inline: .6rem; }
 }
+
+.review-add-field { padding: .65rem .95rem; border-block-start: 1px solid var(--line); }
+.review-add-field summary { color: var(--accent); font-size: .85rem; font-weight: 650; cursor: pointer; }
+.review-add-field-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  align-items: end;
+  margin-block-start: .7rem;
+}
+.review-add-field-controls label { display: grid; flex: 1 1 10rem; gap: .25rem; font-size: .82rem; }
+.review-add-field-controls input, .review-manual-page select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: .42rem .5rem;
+  border: 1px solid #cdd8d2;
+  border-radius: .38rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.review-add-field-controls .secondary { padding: .44rem .65rem; font-size: .82rem; }
+.review-pending-fields { margin: .55rem 0 0; padding: 0; list-style: none; }
+.review-pending-fields li { display: flex; gap: .35rem; align-items: baseline; font-size: .82rem; }
+.review-field .review-manual-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3rem;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 400;
+}
+.review-manual-page select { inline-size: auto; padding: .15rem .22rem; }

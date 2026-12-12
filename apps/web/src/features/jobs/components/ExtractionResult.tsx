@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../../shared/api/client';
+import { fieldLabel } from '../../../shared/utils/field-label';
 import { getExtraction } from '../api/jobs';
 import type { ExtractedField, ExtractedInvoice, UploadJob } from '../api/jobs';
 
 function FieldList({ fields }: { fields: ExtractedField[] }) {
   return <dl className="extraction-fields">
     {fields.map(field => <div key={field.id}>
-      <dt>{field.label.replace(/^line_item_/, '').replaceAll('_', ' ')}</dt>
-      <dd>{field.value} <span className="muted">· Page {field.source.pageIndex + 1}</span></dd>
+      <dt>{fieldLabel(field.label, field.printedLabel)}</dt>
+      <dd>{field.printedValue ?? field.value} <span className="muted">· Page {field.source.pageIndex + 1}</span></dd>
     </div>)}
   </dl>;
 }

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { UploadJob } from '../../jobs/api/jobs';
 import type { ReviewField } from '../api/review';
-import { fieldLabel } from '../utils/field-label';
+import { fieldLabel } from '../../../shared/utils/field-label';
 
 const PdfSource = lazy(() => import('./PdfSource'));
 
@@ -74,7 +74,8 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
       </div>
     </div>
     <p className="source-selection" role="status">
-      {box && selected ? `${fieldLabel(selected.label)} highlighted on page ${page}.` : ''}
+      {box && selected ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} highlighted on page ${page}.`
+        : selected?.sourcePage === page - 1 ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} linked to page ${page}.` : ''}
     </p>
     {sourceError && <>
       <p className="error" role="alert">Unable to load the original invoice.</p>

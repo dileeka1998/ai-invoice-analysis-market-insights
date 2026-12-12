@@ -1,14 +1,47 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, IsString, Length, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsInt, IsString, IsUUID, Length, MaxLength, Min,
+  ValidateIf, ValidateNested,
+} from 'class-validator';
+import type { CustomFieldDefinition } from '../models/invoice-review';
 
-class FieldEditDto {
-  @IsString()
-  @Length(1, 128)
-  fieldId!: string;
-
+class ReviewValueDto {
   @IsString()
   @MaxLength(1000)
   value!: string;
+
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(0)
+  sourcePage?: number | null;
+}
+
+class FieldEditDto extends ReviewValueDto {
+  @IsString()
+  @Length(1, 128)
+  fieldId!: string;
+}
+
+class NewColumnValueDto extends ReviewValueDto {
+  @IsUUID('4')
+  definitionId!: string;
+}
+
+class CustomFieldDto implements CustomFieldDefinition {
+  @IsUUID('4')
+  id!: string;
+
+  @IsString()
+  @Length(1, 100)
+  printedLabel!: string;
+
+  @IsIn(['document', 'line_item'])
+  scope!: CustomFieldDefinition['scope'];
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @MaxLength(80)
+  section?: string;
 }
 
 class NewReviewRowDto {
@@ -27,6 +60,14 @@ class NewReviewRowDto {
   @IsString()
   @MaxLength(1000)
   amount!: string;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ArrayUnique((cell: NewColumnValueDto | null) => cell?.definitionId)
+  @ValidateNested({ each: true })
+  @Type(() => NewColumnValueDto)
+  columns?: NewColumnValueDto[];
 }
 
 export class SaveReviewDto {
@@ -46,4 +87,12 @@ export class SaveReviewDto {
   @ValidateNested({ each: true })
   @Type(() => NewReviewRowDto)
   newRows!: NewReviewRowDto[];
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ArrayUnique((field: CustomFieldDto | null) => field?.id)
+  @ValidateNested({ each: true })
+  @Type(() => CustomFieldDto)
+  customFields?: CustomFieldDto[];
 }
