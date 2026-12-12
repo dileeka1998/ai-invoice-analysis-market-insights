@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react';
 import type { ReviewField } from '../api/review';
 import { fieldLabel } from '../../../shared/utils/field-label';
 
-export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCount, onSourcePage, readOnly }: {
+export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCount, onSourcePage, onMark, onClearMark, readOnly }: {
   fields: ReviewField[];
   draft: Record<string, string>;
   selected?: string;
@@ -11,6 +11,8 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
   onSelect: (field: ReviewField) => void;
   pageCount?: number;
   onSourcePage?: (field: ReviewField, page: number | null) => void;
+  onMark?: (field: ReviewField, trigger: HTMLButtonElement) => void;
+  onClearMark?: (field: ReviewField) => void;
   readOnly?: boolean;
 }) {
   const prefix = useId();
@@ -19,7 +21,7 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
       const id = `${prefix}-${index}`;
       const label = fieldLabel(field.label, field.custom?.printedLabel ?? field.printedLabel);
       const original = field.edited && field.originalValue !== null ? field.originalValue : undefined;
-      const page = field.source?.pageIndex ?? field.sourcePage;
+      const page = field.manualSource?.pageIndex ?? field.source?.pageIndex ?? field.sourcePage;
       const value = draft[field.id] ?? field.value;
       const terms = /^(?:printed_)?terms(?:\s+(?:and|&)\s+|_and_)conditions\s*[:=]?$/i.test(field.label.trim());
       const missing = !terms && !value.trim() && (!field.custom || (field.custom.scope === 'document'
@@ -40,10 +42,24 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
           {page !== undefined && <button type="button" className="review-source-link" aria-pressed={selected === field.id}
             aria-label={`Show source for ${label}, page ${page + 1}`}
             onClick={() => onSelect(field)}>Page {page + 1}</button>}
+          {field.manualSource && <span className="review-field-state">Reviewer-marked</span>}
           {state && <span className="review-field-state" id={`${id}-state`}>{state}</span>}
         </div>
         {multiline ? <textarea {...input} rows={terms ? 3 : 2} /> : <input {...input} />}
-        {!readOnly && !field.source && onSourcePage && pageCount && <label className="review-manual-page">
+        {!readOnly && onMark && <div className="review-mark-actions">
+          <button type="button" className="review-source-link"
+            aria-label={`${field.manualSource ? 'Adjust' : 'Mark'} source for ${label}`}
+            onClick={event => onMark(field, event.currentTarget)}>
+            {field.manualSource ? 'Adjust mark' : 'Mark source'}
+          </button>
+          {field.manualSource && onClearMark && <button type="button" className="review-source-link"
+            aria-label={`Clear source mark for ${label}`} onClick={event => {
+              const markButton = event.currentTarget.previousElementSibling;
+              if (markButton instanceof HTMLButtonElement) markButton.focus();
+              onClearMark(field);
+            }}>Clear mark</button>}
+        </div>}
+        {!readOnly && !field.source && !field.manualSource && onSourcePage && pageCount && <label className="review-manual-page">
           <span>Source page</span>
           <select aria-label={`Source page for ${label}`} value={field.sourcePage ?? ''}
             onChange={event => {

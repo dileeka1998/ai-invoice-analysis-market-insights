@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { SaveReviewDto } from '../dto/save-review.dto';
 import { customFieldId, rowLabels, toInvoiceReview } from '../mappers/invoice-review.mapper';
-import { MAX_CUSTOM_FIELDS, MAX_MANUAL_ROWS } from '../models/invoice-review';
-import type { CustomFieldDefinition, ReviewChange, ReviewField } from '../models/invoice-review';
+import { MAX_CUSTOM_FIELDS, MAX_MANUAL_ROWS, standardRowValues } from '../models/invoice-review';
+import type { CustomFieldDefinition, ReviewChange, ReviewField, SourceMark } from '../models/invoice-review';
 import { InvoiceReviewRepository } from '../repositories/invoice-review.repository';
 import { requireAnalysisConfirmation, requireVerifiableFields } from '../utils/verification';
 
@@ -16,6 +16,16 @@ function requireCurrentRevision(requested: number, current: number) {
   if (requested !== current) {
     throw new ConflictException('This invoice has newer changes. Reload the review and try again.');
   }
+}
+
+function validateMark(mark: SourceMark, pageCount: number): SourceMark {
+  const [left, top, right, bottom] = mark.bbox;
+  if (!Number.isInteger(mark.pageIndex) || mark.pageIndex < 0 || mark.pageIndex >= pageCount
+      || mark.bbox.length !== 4 || !mark.bbox.every(value => Number.isFinite(value) && value >= 0 && value <= 1)
+      || left >= right || top >= bottom) {
+    throw new BadRequestException('Mark a valid area on a page of this invoice.');
+  }
+  return { pageIndex: mark.pageIndex, bbox: [...mark.bbox] };
 }
 
 @Injectable()
@@ -94,19 +104,26 @@ export class InvoiceReviewService {
 
       const values = { ...snapshot.values };
       const sourcePages = { ...snapshot.sourcePages };
+      const manualSources = { ...snapshot.manualSources };
       const current = toInvoiceReview(extracted, { ...snapshot, customFields }, history, true);
       const currentFields = new Map(current.headerFields.map(field => [field.id, { field, rowId: null as number | null }]));
       for (const row of current.lineItems) {
         for (const field of row.fields) currentFields.set(field.id, { field, rowId: row.id });
       }
-      function edit(field: ReviewField, rowId: number | null, next: string, page?: number | null) {
+      function edit(field: ReviewField, rowId: number | null, next: string, page?: number | null,
+        mark?: SourceMark | null) {
         const after = next.trim();
         const oldPage = field.sourcePage ?? null;
         const sourceChanged = page !== undefined && page !== oldPage;
         if (page !== undefined && (field.source || (page !== null && page >= extracted.pageCount))) {
           throw new BadRequestException('Use a page from this invoice for a field without an OCR source.');
         }
-        if (after === field.value && !sourceChanged) return;
+        const oldMark = field.manualSource ?? null;
+        const nextMark = mark ? validateMark(mark, extracted.pageCount) : mark;
+        const markChanged = nextMark !== undefined && JSON.stringify(nextMark) !== JSON.stringify(oldMark);
+        if (after === field.value && !sourceChanged && !markChanged) return;
+        if (markChanged && nextMark) manualSources[field.id] = nextMark;
+        else if (markChanged) delete manualSources[field.id];
         if (after !== field.value) values[field.id] = after;
         if (page === null) delete sourcePages[field.id];
         else if (page !== undefined) sourcePages[field.id] = page;
@@ -114,17 +131,18 @@ export class InvoiceReviewService {
           fieldId: field.id, label: field.label, printedLabel: field.printedLabel, rowId,
           before: field.value || null, after,
           ...(sourceChanged ? { beforePage: oldPage, afterPage: page } : {}),
+          ...(markChanged ? { beforeManualSource: oldMark, afterManualSource: nextMark } : {}),
         });
       }
       for (const value of input.edits) {
         const existing = currentFields.get(value.fieldId);
         if (!existing) throw new BadRequestException('An edited field does not belong to this invoice.');
-        edit(existing.field, existing.rowId, value.value, value.sourcePage);
+        edit(existing.field, existing.rowId, value.value, value.sourcePage, value.manualSource);
       }
 
-      const expanded = toInvoiceReview(extracted, { values, addedRows, customFields, sourcePages }, history, true);
+      const expanded = toInvoiceReview(extracted, { values, addedRows, customFields, sourcePages, manualSources }, history, true);
       for (const [index, row] of expanded.lineItems.slice(current.lineItems.length).entries()) {
-        const { description, quantity, unitPrice, amount, sourcePage, columns = [] } = input.newRows[index];
+        const { description, quantity, unitPrice, amount, sourcePage, columns = [], sourceMarks = [] } = input.newRows[index];
         const entries = [description, quantity, unitPrice, amount];
         if (![...entries, ...columns.map(cell => cell.value)].some(value => value.trim())) {
           throw new BadRequestException('Enter a value for each new line item.');
@@ -132,15 +150,16 @@ export class InvoiceReviewService {
         const cells = new Map(row.fields.map(field => [field.id, field]));
         for (const [column, label] of rowLabels.entries()) {
           const value = entries[column];
-          edit(cells.get(`manual-row-${row.id}-${label}`)!, row.id, value, value.trim() ? sourcePage : undefined);
+          edit(cells.get(`manual-row-${row.id}-${label}`)!, row.id, value, value.trim() ? sourcePage : undefined,
+            sourceMarks.find(mark => mark.column === standardRowValues[column]));
         }
         for (const cell of columns) {
           const field = cells.get(customFieldId(cell.definitionId, row.id));
           if (!field) throw new BadRequestException('A new row contains an unknown additional column.');
-          edit(field, row.id, cell.value, cell.sourcePage);
+          edit(field, row.id, cell.value, cell.sourcePage, cell.manualSource);
         }
       }
-      const next = { values, addedRows, customFields, sourcePages, status: 'corrected' as const };
+      const next = { values, addedRows, customFields, sourcePages, manualSources, status: 'corrected' as const };
       if (changes.length) requireAnalysisConfirmation(toInvoiceReview(extracted, next, history), input.acknowledgeAnalysisWarnings);
       return { snapshot: next, changes };
     });

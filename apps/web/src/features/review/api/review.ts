@@ -8,9 +8,12 @@ export interface CustomFieldDefinition {
   section?: string;
 }
 
+export type SourceMark = ExtractedField['source'];
+
 export interface ReviewValue {
   value: string;
   sourcePage?: number | null;
+  manualSource?: SourceMark | null;
 }
 
 export interface ReviewField {
@@ -23,6 +26,7 @@ export interface ReviewField {
   edited: boolean;
   custom?: CustomFieldDefinition;
   sourcePage?: number;
+  manualSource?: SourceMark;
 }
 
 interface ReviewFieldChange {
@@ -35,6 +39,8 @@ interface ReviewFieldChange {
   event?: 'field_added' | 'column_added';
   beforePage?: number | null;
   afterPage?: number | null;
+  beforeManualSource?: SourceMark | null;
+  afterManualSource?: SourceMark | null;
 }
 
 type ReviewChange = ReviewFieldChange | { event: 'verified'; currencyUnresolved?: true } | { event: 'reopened' };
@@ -51,6 +57,8 @@ export interface InvoiceReview {
   history: { revision: number; actorId: string; createdAt: string; changes: ReviewChange[] }[];
 }
 
+export type StandardRowValue = 'description' | 'quantity' | 'unitPrice' | 'amount';
+
 export interface NewReviewRow {
   description: string;
   quantity: string;
@@ -58,6 +66,7 @@ export interface NewReviewRow {
   amount: string;
   sourcePage?: number | null;
   columns?: (ReviewValue & { definitionId: string })[];
+  sourceMarks?: (SourceMark & { column: StandardRowValue })[];
 }
 
 function reviewPath(id: string) {

@@ -18,6 +18,7 @@ export function toInvoiceReview(
 ): InvoiceReview {
   const customFields = snapshot.customFields ?? [];
   const sourcePages = snapshot.sourcePages ?? {};
+  const manualSources = snapshot.manualSources ?? {};
   const documentFields = customFields.filter(field => field.scope === 'document');
   const columns = customFields.filter(field => field.scope === 'line_item');
 
@@ -27,7 +28,7 @@ export function toInvoiceReview(
       return {
         id, custom, label: custom.printedLabel, source: null, originalValue: null,
         value: snapshot.values[id] ?? '', edited: Object.hasOwn(snapshot.values, id),
-        sourcePage: sourcePages[id],
+        sourcePage: sourcePages[id], manualSource: manualSources[id],
       };
     });
   }
@@ -37,6 +38,7 @@ export function toInvoiceReview(
     const manual = labels.filter(label => !original.some(field => field.label === label))
       .map(label => ({ id: missingId(label), label, printedLabel: undefined, source: null, originalValue: null }))
       .filter(({ id, label }) => includeEditableDefaults || Object.hasOwn(snapshot.values, id) || Object.hasOwn(sourcePages, id)
+        || Object.hasOwn(manualSources, id)
         || (shown.includes(label) && !represented.includes(label)));
 
     const entries = [
@@ -48,7 +50,7 @@ export function toInvoiceReview(
       source: field.source, originalValue: field.originalValue,
       value: snapshot.values[field.id] ?? field.originalValue ?? '',
       edited: Object.hasOwn(snapshot.values, field.id),
-      sourcePage: sourcePages[field.id],
+      sourcePage: sourcePages[field.id], manualSource: manualSources[field.id],
     }));
   }
 

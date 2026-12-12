@@ -53,7 +53,7 @@ export function requireAnalysisConfirmation(review: InvoiceReview, acknowledged?
 export function requireVerifiableFields(review: InvoiceReview, allowUnresolvedCurrency: boolean) {
   const fields = [...review.headerFields, ...review.lineItems.flatMap(row => row.fields)].filter(field => field.value.trim());
   if (!fields.length) throw new BadRequestException('Enter at least one source-backed value before verifying.');
-  if (fields.some(field => !field.source && field.sourcePage === undefined)) {
+  if (fields.some(field => !field.source && !field.manualSource && field.sourcePage === undefined)) {
     throw new BadRequestException('Link each populated manual value to its source page before verifying.');
   }
   const { currencyUnresolved } = review.guidance;

@@ -121,6 +121,31 @@
 }
 .review-page { position: relative; background: white; box-shadow: 0 1px 6px #15251b1c; }
 .review-page :is(img, canvas) { display: block; inline-size: 100%; block-size: auto; }
+.source-mark-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  padding: .75rem 1rem;
+  background: #edf6f2;
+  border-block-end: 1px solid #c5dbd3;
+  color: #173d35;
+}
+.source-mark-toolbar p { margin: .25rem 0 0; font-size: .875rem; }
+.source-mark-buttons, .review-mark-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
+.source-mark-buttons button { min-block-size: 2.25rem; }
+.review-mark-actions { margin-block-start: .15rem; }
+.review-mark-actions button { min-block-size: 1.5rem; }
+.source-mark-overlay {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.source-mark-overlay:focus-visible { outline: 2px solid #005f4d; outline-offset: -2px; }
+.source-highlight.source-mark-preview { outline-style: dashed; }
 .source-highlight { display: block; position: absolute; outline: 2px solid #005f4d; background: rgb(21 167 133 / 25%); pointer-events: none; }
 
 .review-editor fieldset { min-inline-size: 0; margin: 0; padding: .45rem .95rem .85rem; border: 0; }

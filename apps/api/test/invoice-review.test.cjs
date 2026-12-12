@@ -37,6 +37,52 @@ function reviewFixture({ original = false } = {}) {
   return { service, extracted };
 }
 
+
+test('saves and clears reviewer marks while preserving OCR and page-only evidence', async () => {
+  const { service, extracted } = reviewFixture({ original: true });
+  const vendor = { pageIndex: 1, bbox: [.2, .3, .6, .45] };
+  const total = { pageIndex: 0, bbox: [.7, .7, .8, .8] };
+  const rowMark = { pageIndex: 1, bbox: [.1, .5, .3, .6] };
+  const save = (revision, edits, newRows = []) =>
+    service.save('owner', 'invoice-test', { revision, edits, newRows, acknowledgeAnalysisWarnings: true });
+  for (const invalid of [
+    { pageIndex: 2, bbox: vendor.bbox },
+    { pageIndex: 0, bbox: [.7, .5, .4, .6] },
+    { pageIndex: 0, bbox: [-.1, .5, .4, .6] },
+  ]) {
+    await assert.rejects(save(0, [{ fieldId: 'h-vendor', value: 'Source Vendor', manualSource: invalid }]),
+      /Mark a valid area/);
+  }
+  const marked = await save(0, [
+    { fieldId: 'h-vendor', value: 'Source Vendor', manualSource: vendor },
+    { fieldId: 'manual-header-amount_total_gross', value: 'USD 22', sourcePage: 1, manualSource: total },
+  ], [{ description: 'Paper', quantity: '', unitPrice: '', amount: '',
+    sourceMarks: [{ column: 'description', ...rowMark }] }]);
+  const field = (review, id) => review.headerFields.find(value => value.id === id);
+  assert.deepEqual(field(marked, 'h-vendor').manualSource, vendor);
+  assert.deepEqual(field(marked, 'h-vendor').source, extracted.headerFields[0].source);
+  assert.deepEqual(field(marked, 'manual-header-amount_total_gross').manualSource, total);
+  assert.deepEqual(marked.lineItems.at(-1).fields.find(value => value.label === 'line_item_description').manualSource, rowMark);
+  const [vendorChange] = marked.history[0].changes;
+  assert.equal(vendorChange.beforeManualSource, null);
+  assert.deepEqual(vendorChange.afterManualSource, vendor);
+
+  const verified = await service.verify('owner', 'invoice-test', 1, true, true);
+  assert.equal(verified.status, 'verified');
+  await assert.rejects(save(2, [{ fieldId: 'h-vendor', value: 'Source Vendor', manualSource: null }]), /Reopen/);
+  await service.reopen('owner', 'invoice-test', 2);
+
+  const cleared = await save(3, [
+    { fieldId: 'h-vendor', value: 'Source Vendor', manualSource: null },
+    { fieldId: 'manual-header-amount_total_gross', value: 'USD 22', manualSource: null },
+  ]);
+  assert.equal(field(cleared, 'h-vendor').manualSource, undefined);
+  assert.deepEqual(field(cleared, 'h-vendor').source, extracted.headerFields[0].source);
+  assert.equal(field(cleared, 'manual-header-amount_total_gross').sourcePage, 1);
+  assert.deepEqual(cleared.history[0].changes[0].beforeManualSource, vendor);
+  assert.equal(cleared.history[0].changes[0].afterManualSource, null);
+});
+
 test('adds document fields and reusable columns to an existing review, with independent cells and source pages', async () => {
   const { service, extracted } = reviewFixture();
   const old = await service.read('owner', 'invoice-test');

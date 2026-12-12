@@ -4,7 +4,7 @@ import { PRODUCT_NAME } from '../../../shared/ui/Brand';
 import { ApiError } from '../../../shared/api/client';
 import type { UploadJob } from '../../jobs/api/jobs';
 import { changeReviewStatus, getReview, getSource, saveReview } from '../api/review';
-import type { CustomFieldDefinition, InvoiceReview, NewReviewRow, ReviewField, ReviewValue } from '../api/review';
+import type { CustomFieldDefinition, InvoiceReview, NewReviewRow, ReviewField, ReviewValue, SourceMark, StandardRowValue } from '../api/review';
 import { fieldsBySection, pendingField } from '../utils/custom-fields';
 import { fieldLabel } from '../../../shared/utils/field-label';
 import { AddReviewField } from './AddReviewField';
@@ -19,6 +19,9 @@ const rowFieldKeys = {
   line_item_amount_gross: 'amount',
 } as const;
 const newLine = { description: '', quantity: '', unitPrice: '', amount: '' };
+type NewRow = { key: string; values: NewReviewRow };
+type MarkTarget = { field: ReviewField; trigger: HTMLButtonElement; update: (mark: SourceMark) => void };
+
 const statusLabels = { extracted: 'Extracted', corrected: 'Corrected', verified: 'Verified' } as const;
 
 export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose, onDirtyChange }: {
@@ -34,8 +37,11 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [pageDraft, setPageDraft] = useState<Record<string, number | null>>({});
+  const [markDraft, setMarkDraft] = useState<Record<string, SourceMark | null>>({});
+  const [markTarget, setMarkTarget] = useState<MarkTarget>();
+  const [candidate, setCandidate] = useState<SourceMark>();
   const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
-  const [newRows, setNewRows] = useState<{ key: string; values: NewReviewRow }[]>([]);
+  const [newRows, setNewRows] = useState<NewRow[]>([]);
   const [selected, setSelected] = useState<ReviewField>();
   const [page, setPage] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -45,7 +51,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   const heading = useRef<HTMLHeadingElement>(null);
   const formId = useId();
   const dirty = Object.keys(draft).length > 0 || Object.keys(pageDraft).length > 0
-    || newRows.length > 0 || definitions.length > 0;
+    || Object.keys(markDraft).length > 0 || newRows.length > 0 || definitions.length > 0;
   const verified = review?.status === 'verified';
   const originalHeaders = review?.headerFields ?? [];
   const headerFields = originalHeaders.filter(field => !field.custom).sort((first, second) =>
@@ -56,7 +62,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   const rowFields = review?.lineItems.flatMap(row => row.fields.filter(field => !field.custom)) ?? [];
   const standardColumns = Object.entries(rowFieldKeys).map(([label, key]) => {
     const field = rowFields.find(field => field.label === label);
-    return { key, caption: fieldLabel(label, field?.printedLabel) };
+    return { key, label, caption: fieldLabel(label, field?.printedLabel) };
   });
   const sections = fieldsBySection([
     ...originalHeaders.filter(field => field.custom), ...pendingHeaders.map(field => pendingField(field)),
@@ -115,9 +121,52 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     setSelected(current => current?.id === field.id ? undefined : current);
   }
 
-  function withDraftPages(fields: ReviewField[]) {
-    return fields.map(field => Object.hasOwn(pageDraft, field.id)
-      ? { ...field, sourcePage: pageDraft[field.id] ?? undefined } : field);
+  function withDraftSources(fields: ReviewField[]) {
+    return fields.map(field => ({
+      ...field,
+      sourcePage: Object.hasOwn(pageDraft, field.id) ? pageDraft[field.id] ?? undefined : field.sourcePage,
+      manualSource: Object.hasOwn(markDraft, field.id) ? markDraft[field.id] ?? undefined : field.manualSource,
+    }));
+  }
+
+  function updateMark(field: ReviewField, mark: SourceMark | null) {
+    const original = [...originalHeaders, ...(review?.lineItems.flatMap(row => row.fields) ?? [])]
+      .find(value => value.id === field.id)?.manualSource ?? null;
+    setMarkDraft(current => {
+      const next = { ...current };
+      if (JSON.stringify(mark) === JSON.stringify(original)) delete next[field.id];
+      else next[field.id] = mark;
+      return next;
+    });
+    setSelected(current => current?.id === field.id ? undefined : current);
+  }
+
+  function startMark(field: ReviewField, trigger: HTMLButtonElement, update: (mark: SourceMark) => void) {
+    const initial = field.manualSource ?? field.source ?? undefined;
+    const targetPage = initial?.pageIndex ?? field.sourcePage;
+    if (targetPage !== undefined) setPage(targetPage + 1);
+    setSelected(field);
+    setCandidate(initial);
+    setMarkTarget({ field, trigger, update });
+    document.getElementById('review-source-heading')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function closeMark() {
+    setMarkTarget(undefined);
+    setCandidate(undefined);
+    markTarget?.trigger.focus({ preventScroll: true });
+  }
+
+  function markControls(update: (field: ReviewField, mark: SourceMark | null) => void) {
+    if (!file || conflict) return {};
+    return {
+      onMark: (field: ReviewField, trigger: HTMLButtonElement) =>
+        startMark(field, trigger, mark => update(field, mark)),
+      onClearMark: (field: ReviewField) => {
+        if (markTarget?.field.id === field.id) closeMark();
+        update(field, null);
+      },
+    };
   }
 
   function addDefinition(definition: CustomFieldDefinition) {
@@ -129,6 +178,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     setDefinitions(current => current.filter(field => field.id !== id));
     setDraft(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))));
     setPageDraft(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))));
+    setMarkDraft(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(prefix))));
+    if (markTarget?.field.custom?.id === id) closeMark();
     setNewRows(current => current.map(row => ({
       ...row, values: { ...row.values, columns: row.values.columns?.filter(cell => cell.definitionId !== id) },
     })));
@@ -146,14 +197,24 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
         ...row,
         values: {
           ...row.values,
-          columns: cell.value || cell.sourcePage != null ? [...others, cell] : others,
+          columns: cell.value || cell.sourcePage != null || cell.manualSource ? [...others, cell] : others,
         },
       };
     }));
   }
 
+  function editNewStandardMark(rowKey: string, column: StandardRowValue, mark: SourceMark | null) {
+    setNewRows(current => current.map(row => {
+      if (row.key !== rowKey) return row;
+      const other = (row.values.sourceMarks ?? []).filter(entry => entry.column !== column);
+      return { ...row, values: { ...row.values, sourceMarks: mark ? [...other, { column, ...mark }] : other } };
+    }));
+    setSelected(undefined);
+  }
+
   function focusSource(field: ReviewField) {
-    const selectedPage = field.source?.pageIndex ?? field.sourcePage;
+    if (markTarget) closeMark();
+    const selectedPage = field.manualSource?.pageIndex ?? field.source?.pageIndex ?? field.sourcePage;
     if (selectedPage === undefined) return;
     setSelected(field);
     setPage(selectedPage + 1);
@@ -162,7 +223,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!review || !dirty || saving || conflict || verified) return;
+    if (!review || !dirty || saving || conflict || verified || markTarget) return;
     setSaving(true);
     setError('');
     setNotice('');
@@ -171,8 +232,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
         ...originalHeaders, ...pendingHeaders.map(field => pendingField(field)),
         ...review.lineItems.flatMap(row => [...row.fields, ...pendingColumns.map(field => pendingField(field, row.id))]),
       ].map(field => [field.id, field.value]));
-      const edits = [...new Set([...Object.keys(draft), ...Object.keys(pageDraft)])].map(fieldId => ({
-        fieldId, value: draft[fieldId] ?? fields.get(fieldId) ?? '', sourcePage: pageDraft[fieldId],
+      const edits = [...new Set([...Object.keys(draft), ...Object.keys(pageDraft), ...Object.keys(markDraft)])].map(fieldId => ({
+        fieldId, value: draft[fieldId] ?? fields.get(fieldId) ?? '', sourcePage: pageDraft[fieldId], manualSource: markDraft[fieldId],
       }));
       const updated = await saveReview(job.id, {
         revision: review.revision, edits, newRows: newRows.map(row => row.values), customFields: definitions,
@@ -181,6 +242,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
       setReview(updated);
       setDraft({});
       setPageDraft({});
+      setMarkDraft({});
+      setSelected(undefined);
       setDefinitions([]);
       setNewRows([]);
       setNotice(updated.revision === review.revision ? 'No changes to save.' : `Saved revision ${updated.revision}.`);
@@ -196,7 +259,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   }
 
   async function changeStatus() {
-    if (!review || dirty || saving || conflict) return;
+    if (!review || dirty || saving || conflict || markTarget) return;
     const action = verified ? 'reopen' : 'verify';
     setSaving(true);
     setError('');
@@ -221,6 +284,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     if (dirty && !window.confirm('Discard your unsaved changes and load the latest review?')) return;
     setDraft({});
     setPageDraft({});
+    setMarkDraft({});
+    closeMark();
     setDefinitions([]);
     setNewRows([]);
     setSelected(undefined);
@@ -243,10 +308,10 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
       </div>
       {review && <div className="review-actions">
         <p role="status" className="review-save-status">{dirty ? 'Unsaved changes' : notice}</p>
-        {!verified && <button type="submit" form={formId} className="secondary" disabled={saving || !dirty || conflict}>
+        {!verified && <button type="submit" form={formId} className="secondary" disabled={saving || !dirty || conflict || !!markTarget}>
           Save changes
         </button>}
-        <button type="button" className="primary" disabled={dirty || saving || conflict} onClick={() => changeStatus()}>
+        <button type="button" className="primary" disabled={dirty || saving || conflict || !!markTarget} onClick={() => changeStatus()}>
           {verified ? 'Reopen invoice' : 'Verify invoice'}
         </button>
       </div>}
@@ -256,7 +321,19 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     {!review && !error && <p role="status">Loading invoice review…</p>}
     {review && <div className="review-layout">
       <ReviewSource job={job} file={file} page={page} pageCount={review.pageCount} selected={selected}
-        sourceError={sourceError} onPageChange={value => { setPage(value); setSelected(undefined); }}
+        sourceError={sourceError} onPageChange={value => { setPage(value); if (!markTarget) setSelected(undefined); }}
+        marking={markTarget && {
+          label: fieldLabel(markTarget.field.label, markTarget.field.custom?.printedLabel ?? markTarget.field.printedLabel),
+          candidate: candidate?.pageIndex === page - 1 ? candidate.bbox : undefined,
+          onChange: bbox => setCandidate({ pageIndex: page - 1, bbox }),
+          onApply: bbox => {
+            const manualSource = { pageIndex: page - 1, bbox };
+            markTarget.update(manualSource);
+            setSelected({ ...markTarget.field, manualSource });
+            closeMark();
+          },
+          onCancel: closeMark,
+        }}
         onRetry={() => { setSourceError(false); setSourceAttempt(current => current + 1); }} />
       <form id={formId} className="review-editor" aria-labelledby="review-fields-heading" onSubmit={submit}>
         <div className="review-pane-heading">
@@ -269,14 +346,14 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
         {review.verification?.currencyUnresolved && <p>Currency unresolved. Exclude these amounts from currency totals.</p>}
         {headerFields.length > 0 && <fieldset className="review-header-fields" disabled={saving}>
           <legend>Invoice fields</legend>
-          <ReviewFields fields={withDraftPages(headerFields)} draft={draft} selected={selected?.id} onEdit={edit}
-            onSelect={focusSource} onSourcePage={updatePage} pageCount={review.pageCount} readOnly={verified} />
+          <ReviewFields fields={withDraftSources(headerFields)} draft={draft} selected={selected?.id} onEdit={edit}
+            onSelect={focusSource} onSourcePage={updatePage} pageCount={review.pageCount} readOnly={verified} {...markControls(updateMark)} />
         </fieldset>}
         {!headerFields.length && !sections.size && <p>No invoice fields extracted.</p>}
         {[...sections].map(([section, fields]) => <fieldset className="review-header-fields" key={section} disabled={saving}>
           <legend>{section}</legend>
-          <ReviewFields fields={withDraftPages(fields)} draft={draft} selected={selected?.id}
-            onEdit={edit} onSelect={focusSource} onSourcePage={updatePage} pageCount={review.pageCount} readOnly={verified} />
+          <ReviewFields fields={withDraftSources(fields)} draft={draft} selected={selected?.id}
+            onEdit={edit} onSelect={focusSource} onSourcePage={updatePage} pageCount={review.pageCount} readOnly={verified} {...markControls(updateMark)} />
         </fieldset>)}
         {!verified && <AddReviewField scope="document" disabled={!canAddField} saving={saving} pending={pendingHeaders}
           onAdd={addDefinition} onRemove={removeDefinition} />}
@@ -295,21 +372,23 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
             {row.provenance === 'pdf_text' && <span className="review-recovered-note"> · PDF text, check source</span>}
             {row.provenance === 'image_ocr_retry' && <span className="review-recovered-note"> · OCR retry, check source</span>}
           </legend>
-          <ReviewFields fields={withDraftPages([...row.fields, ...pendingColumns.map(field => pendingField(field, row.id))])}
+          <ReviewFields fields={withDraftSources([...row.fields, ...pendingColumns.map(field => pendingField(field, row.id))])}
             draft={draft} selected={selected?.id} onEdit={edit} onSelect={focusSource}
-            onSourcePage={updatePage} pageCount={review.pageCount} readOnly={verified} />
+            onSourcePage={updatePage} pageCount={review.pageCount} readOnly={verified} {...markControls(updateMark)} />
         </fieldset>)}
         {newRows.map((row, index) => <fieldset className="review-line-item" key={row.key} disabled={saving}>
           <legend>New line item {review.lineItems.length + index + 1}</legend>
+          <ReviewFields fields={standardColumns.map(({ key, label, caption }) => ({
+            id: `${row.key}-${key}`, label, printedLabel: caption,
+            value: row.values[key], originalValue: null, source: null, edited: false,
+            sourcePage: row.values.sourcePage ?? undefined,
+            manualSource: row.values.sourceMarks?.find(mark => mark.column === key),
+          }))}
+            draft={{}} selected={selected?.id} onSelect={focusSource} onEdit={(field, value) => {
+              setNewRows(current => current.map(entry => entry.key === row.key
+                ? { ...entry, values: { ...entry.values, [rowFieldKeys[field.label as keyof typeof rowFieldKeys]]: value } } : entry));
+            }} {...markControls((field, mark) => editNewStandardMark(row.key, rowFieldKeys[field.label as keyof typeof rowFieldKeys], mark))} />
           <div className="review-field-grid">
-            {standardColumns.map(({ key, caption }) => <label key={key}>{caption}
-              <input className="review-new-value" data-missing={!row.values[key].trim()}
-                value={row.values[key]} maxLength={1000} onChange={event => {
-                const value = event.currentTarget.value;
-                setNewRows(current => current.map(entry => entry.key === row.key
-                  ? { ...entry, values: { ...entry.values, [key]: value } } : entry));
-              }} />
-            </label>)}
             <label>Source page for standard values
               <select value={row.values.sourcePage ?? ''} onChange={event => {
                 const value = event.currentTarget.value;
@@ -327,6 +406,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
             return {
               ...pendingField(column), id: `draft-${row.key}-${column.id}`,
               value: cell?.value ?? '', sourcePage: cell?.sourcePage ?? undefined,
+              manualSource: cell?.manualSource ?? undefined,
             };
           })} draft={{}} selected={selected?.id} pageCount={review.pageCount}
             onEdit={(field, value) => editNewColumn(row.key, field.custom!.id, { value })}
@@ -334,9 +414,16 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
               editNewColumn(row.key, field.custom!.id, { sourcePage });
               setSelected(current => current?.id === field.id ? undefined : current);
             }}
-            onSelect={focusSource} />}
+            onSelect={focusSource} {...markControls((field, manualSource) => {
+              editNewColumn(row.key, field.custom!.id, { manualSource });
+              setSelected(undefined);
+            })} />}
           <button type="button" className="secondary"
-            onClick={() => setNewRows(current => current.filter(entry => entry.key !== row.key))}>Remove new line item</button>
+            onClick={() => {
+              if (markTarget?.field.id.includes(row.key)) closeMark();
+              if (selected?.id.includes(row.key)) setSelected(undefined);
+              setNewRows(current => current.filter(entry => entry.key !== row.key));
+            }}>Remove new line item</button>
         </fieldset>)}
         {review.history.length > 0 && <details className="review-history">
           <summary>Recent changes</summary>
@@ -349,6 +436,9 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
                 {fieldLabel(change.label, change.printedLabel ?? (change.fieldId.startsWith('custom-') ? change.label : undefined))}
                 {/[=:]$/.test(change.printedLabel ?? change.label) ? '' : ':'}
                 {change.before !== change.after && ` ${change.before ?? '(empty)'} → ${change.after || '(empty)'}`}
+                {change.afterManualSource !== undefined && (change.afterManualSource
+                  ? ` Source mark ${change.beforeManualSource ? 'updated' : 'added'} on page ${change.afterManualSource.pageIndex + 1}`
+                  : ' Source mark cleared')}
                 {change.afterPage !== undefined && ` Source page ${change.beforePage == null ? 'unlinked' : change.beforePage + 1} → ${change.afterPage === null ? 'unlinked' : change.afterPage + 1}`}
               </>}
             </li> : <li key={change.event}>{change.event === 'reopened' ? 'Invoice reopened for editing'

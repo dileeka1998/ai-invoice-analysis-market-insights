@@ -1,9 +1,29 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsString, IsUUID, Length, MaxLength, Min,
+  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsString, IsUUID, Length, Max, MaxLength, Min,
   ValidateIf, ValidateNested,
 } from 'class-validator';
-import type { CustomFieldDefinition } from '../models/invoice-review';
+import { standardRowValues } from '../models/invoice-review';
+import type { CustomFieldDefinition, SourceMark } from '../models/invoice-review';
+
+class SourceMarkDto implements SourceMark {
+  @IsInt()
+  @Min(0)
+  pageIndex!: number;
+
+  @IsArray()
+  @ArrayMinSize(4)
+  @ArrayMaxSize(4)
+  @IsNumber({}, { each: true })
+  @Min(0, { each: true })
+  @Max(1, { each: true })
+  bbox!: SourceMark['bbox'];
+}
+
+class StandardRowMarkDto extends SourceMarkDto {
+  @IsIn(standardRowValues)
+  column!: (typeof standardRowValues)[number];
+}
 
 class ReviewValueDto {
   @IsString()
@@ -14,6 +34,12 @@ class ReviewValueDto {
   @IsInt()
   @Min(0)
   sourcePage?: number | null;
+
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SourceMarkDto)
+  manualSource?: SourceMarkDto | null;
 }
 
 class FieldEditDto extends ReviewValueDto {
@@ -73,6 +99,14 @@ class NewReviewRowDto {
   @ValidateNested({ each: true })
   @Type(() => NewColumnValueDto)
   columns?: NewColumnValueDto[];
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(4)
+  @ArrayUnique((mark: StandardRowMarkDto | null) => mark?.column)
+  @ValidateNested({ each: true })
+  @Type(() => StandardRowMarkDto)
+  sourceMarks?: StandardRowMarkDto[];
 }
 
 export class ReviewRevisionDto {

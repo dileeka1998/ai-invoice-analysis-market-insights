@@ -7,6 +7,9 @@ export interface CustomFieldDefinition {
   section?: string;
 }
 
+export type SourceMark = ExtractedField['source'];
+export const standardRowValues = ['description', 'quantity', 'unitPrice', 'amount'] as const;
+
 export interface ReviewField {
   id: string;
   label: string;
@@ -17,6 +20,7 @@ export interface ReviewField {
   edited: boolean;
   custom?: CustomFieldDefinition;
   sourcePage?: number;
+  manualSource?: SourceMark;
 }
 
 export interface ReviewFieldChange {
@@ -29,6 +33,8 @@ export interface ReviewFieldChange {
   event?: 'field_added' | 'column_added';
   beforePage?: number | null;
   afterPage?: number | null;
+  beforeManualSource?: SourceMark | null;
+  afterManualSource?: SourceMark | null;
 }
 
 export type ReviewStatus = 'extracted' | 'corrected' | 'verified';
@@ -39,6 +45,7 @@ export interface ReviewSnapshot {
   addedRows: number;
   customFields?: CustomFieldDefinition[];
   sourcePages?: Record<string, number>;
+  manualSources?: Record<string, SourceMark>;
   status?: 'corrected' | 'verified';
   currencyUnresolved?: true;
 }

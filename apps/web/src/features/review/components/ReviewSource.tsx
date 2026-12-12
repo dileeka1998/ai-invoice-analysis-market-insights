@@ -1,14 +1,18 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { UploadJob } from '../../jobs/api/jobs';
-import type { ReviewField } from '../api/review';
+import type { ReviewField, SourceMark } from '../api/review';
 import { fieldLabel } from '../../../shared/utils/field-label';
+
+import { SourceMarkOverlay } from './SourceMarkOverlay';
+import { sourceBoxStyle } from '../utils/source-box';
 
 const PdfSource = lazy(() => import('./PdfSource'));
 
 function ImageSource({ file, children }: { file: Blob; children: ReactNode }) {
   const [url, setUrl] = useState<string>();
   const [error, setError] = useState(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
@@ -16,12 +20,12 @@ function ImageSource({ file, children }: { file: Blob; children: ReactNode }) {
   }, [file]);
   if (error) return <p role="alert">The original image could not be displayed.</p>;
   return url && <div className="review-page">
-    <img alt="Original invoice image, page 1" src={url} onError={() => setError(true)} />
-    {children}
+    <img alt="Original invoice image, page 1" src={url} onLoad={() => setReady(true)} onError={() => setError(true)} />
+    {ready && children}
   </div>;
 }
 
-function SourceHighlight({ field, zoom }: { field: ReviewField; zoom: number }) {
+function SourceHighlight({ source, zoom }: { source: SourceMark; zoom: number }) {
   const highlight = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const box = highlight.current;
@@ -33,16 +37,11 @@ function SourceHighlight({ field, zoom }: { field: ReviewField; zoom: number }) 
       top: bounds.top - visible.top - (visible.height - bounds.height) / 2,
       left: bounds.left - visible.left - (visible.width - bounds.width) / 2,
     });
-  }, [field, zoom]);
-  if (!field.source) return null;
-  const [left, top, right, bottom] = field.source.bbox;
-  return <span ref={highlight} aria-hidden="true" className="source-highlight" style={{
-    left: `${left * 100}%`, top: `${top * 100}%`,
-    width: `${(right - left) * 100}%`, height: `${(bottom - top) * 100}%`,
-  }} />;
+  }, [source, zoom]);
+  return <span ref={highlight} aria-hidden="true" className="source-highlight" style={sourceBoxStyle(source.bbox)} />;
 }
 
-export function ReviewSource({ job, file, page, pageCount, selected, onPageChange, sourceError, onRetry }: {
+export function ReviewSource({ job, file, page, pageCount, selected, onPageChange, sourceError, onRetry, marking }: {
   job: UploadJob;
   file?: Blob;
   page: number;
@@ -51,13 +50,26 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
   onPageChange: (page: number) => void;
   sourceError: boolean;
   onRetry: () => void;
+  marking?: {
+    label: string; candidate?: SourceMark['bbox'];
+    onChange: (box: SourceMark['bbox']) => void;
+    onApply: (box: SourceMark['bbox']) => void;
+    onCancel: () => void;
+  };
 }) {
   const [zoom, setZoom] = useState(100);
-  const source = selected?.source;
-  const box = source && source.pageIndex + 1 === page ? source.bbox : null;
-  const highlight = box && selected && <SourceHighlight field={selected} zoom={zoom} />;
+  const source = selected?.manualSource ?? selected?.source;
+  const sourceOnPage = source?.pageIndex === page - 1 ? source : undefined;
+  const highlight = marking ? <SourceMarkOverlay key={page} candidate={marking.candidate}
+    onChange={marking.onChange} onApply={marking.onApply} />
+    : sourceOnPage && <SourceHighlight source={sourceOnPage} zoom={zoom} />;
 
-  return <section className="review-source" aria-labelledby="review-source-heading">
+  return <section className="review-source" aria-labelledby="review-source-heading" onKeyDown={event => {
+    if (marking && event.key === 'Escape') {
+      event.stopPropagation();
+      marking.onCancel();
+    }
+  }}>
     <div className="review-pane-heading">
       <h2 id="review-source-heading">Original invoice</h2>
       <div className="review-view-controls">
@@ -73,10 +85,21 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
         </select>
       </div>
     </div>
-    <p className="source-selection" role="status">
-      {box && selected ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} highlighted on page ${page}.`
+    {marking && <div className="source-mark-toolbar">
+      <div>
+        <strong>Mark {marking.label}</strong>
+        <p id="source-mark-hint">Drag around the printed value. Use arrow keys to move the box or Shift + arrows to resize.</p>
+      </div>
+      <div className="source-mark-buttons">
+        <button type="button" className="secondary" onClick={marking.onCancel}>Cancel</button>
+        <button type="button" className="primary" disabled={!marking.candidate}
+          onClick={() => { if (marking.candidate) marking.onApply(marking.candidate); }}>Use mark</button>
+      </div>
+    </div>}
+    {!marking && <p className="source-selection" role="status">
+      {sourceOnPage && selected ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} highlighted on page ${page}.`
         : selected?.sourcePage === page - 1 ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} linked to page ${page}.` : ''}
-    </p>
+    </p>}
     {sourceError && <>
       <p className="error" role="alert">Unable to load the original invoice.</p>
       <button type="button" className="secondary" onClick={onRetry}>Retry preview</button>
