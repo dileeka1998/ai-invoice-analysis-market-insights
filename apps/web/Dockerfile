@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN OPENUI_TELEMETRY_DISABLED=1 npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src/ ./src/
 RUN npm run build
