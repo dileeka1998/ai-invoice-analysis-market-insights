@@ -38,7 +38,8 @@ def decode_page(words, word_ids, probabilities, page_index: int) -> list[Span]:
     return decode_words(words, [probabilities[position] for position in positions], page_index)
 
 
-def decode_words(words, word_probabilities, page_index: int, word_chunks: list[str] | None = None) -> list[Span]:
+def decode_words(words, word_probabilities, page_index: int, word_chunks: list[str] | None = None,
+                 alternate_chunks: dict[tuple[int, str], str] | None = None) -> list[Span]:
     if len(words) != len(word_probabilities) or (word_chunks is not None and len(word_chunks) != len(words)):
         raise ValueError('Word predictions and provenance must align with the OCR words.')
     winners = []
@@ -48,6 +49,7 @@ def decode_words(words, word_probabilities, page_index: int, word_chunks: list[s
         winners.append([max(enumerate(scores), key=lambda pair: pair[1]) for scores in row])
 
     spans = []
+    alternate_chunks = alternate_chunks or {}
     for column, kind in enumerate(FIELD_TYPES):
         start = None
         scores = []
@@ -55,7 +57,12 @@ def decode_words(words, word_probabilities, page_index: int, word_chunks: list[s
         tags = [row[column] for row in winners] + [(OUTSIDE, 0.0)]
         for index, (tag, score) in enumerate(tags):
             if tag in (BEGIN, OUTSIDE) and start is not None:
-                chunks = tuple(dict.fromkeys(word_chunks[start:index])) if word_chunks is not None else ()
+                chunks = ()
+                if word_chunks is not None:
+                    chunks = tuple(dict.fromkeys(
+                        alternate_chunks.get((word_index, kind), word_chunks[word_index])
+                        for word_index in range(start, index)
+                    ))
                 spans.append(Span(kind, page_index, tuple(words[start:index]), min(scores), chunks))
                 start, scores = None, []
             if tag != OUTSIDE:

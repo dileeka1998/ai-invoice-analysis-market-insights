@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from research.model.layoutlmv3_inputs import MAX_TOKENS, render_pdf_page, tokenize_text_page
 from research.model.layoutlmv3_output import assemble_predictions, decode_words
+from research.model.layoutlmv3_reconcile import deduplicate_spans, reconcile_rows, recover_boundary_words, same_ocr_line
 from research.model.layoutlmv3_targets import first_subword_positions
 
 SPECIAL_TOKENS = 2
@@ -55,7 +56,7 @@ def word_owners(positions: list[int], windows: list[TokenWindow]) -> list[int]:
     return owners
 
 
-def predict_page(model, encoding, words, pixel_values, page_index: int, overlap: int):
+def predict_page(model, encoding, words, pixel_values, page_index: int, overlap: int, reconcile: bool = True):
     import torch
 
     word_ids = encoding.word_ids()
@@ -69,7 +70,15 @@ def predict_page(model, encoding, words, pixel_values, page_index: int, overlap:
     owned_words = [[] for _ in windows]
     for word_index, owner in enumerate(owners):
         owned_words[owner].append(word_index)
+    boundary_words = [[] for _ in windows]
+    if reconcile:
+        for word_index in range(1, len(words)):
+            previous_owner = owners[word_index - 1]
+            if (previous_owner != owners[word_index] and positions[word_index] < windows[previous_owner].stop
+                    and same_ocr_line(words[word_index - 1], words[word_index])):
+                boundary_words[previous_owner].append(word_index)
     probabilities = [None] * len(words)
+    alternatives = {}
     trace = []
     for index, window in enumerate(windows):
         inputs = {
@@ -81,21 +90,31 @@ def predict_page(model, encoding, words, pixel_values, page_index: int, overlap:
         offsets = [positions[word_index] - window.start + 1 for word_index in selected]
         for word_index, scores in zip(selected, logits[offsets].softmax(dim=-1).tolist()):
             probabilities[word_index] = scores
+        chunk_id = f'page-{page_index}-chunk-{index}'
+        for word_index in boundary_words[index]:
+            offsets = [positions[word_index - 1] - window.start + 1, positions[word_index] - window.start + 1]
+            preceding, current = logits[offsets].softmax(dim=-1).tolist()
+            alternatives[word_index] = chunk_id, preceding, current
         trace.append({
-            'chunk_id': f'page-{page_index}-chunk-{index}',
+            'chunk_id': chunk_id,
             'start_token': window.start, 'stop_token': window.stop,
             'model_tokens': window.model_tokens, 'owned_words': len(selected),
         })
 
     chunks = [trace[owner]['chunk_id'] for owner in owners]
-    spans = decode_words(words, probabilities, page_index, chunks)
-    return spans, {
+    repairs = recover_boundary_words(probabilities, alternatives)
+    alternate_chunks = {(repair['word_index'], repair['fieldtype']): repair['chunk_id'] for repair in repairs}
+    spans = decode_words(words, probabilities, page_index, chunks, alternate_chunks)
+    unique_spans = deduplicate_spans(spans) if reconcile else spans
+    return unique_spans, {
         'page_index': page_index, 'ocr_words': len(words), 'content_tokens': token_count,
         'windows': trace, 'word_owners': owners,
+        'boundary_repairs': repairs, 'duplicate_spans_removed': len(spans) - len(unique_spans),
     }
 
 
-def predict_pdf(model, tokenizer, processor, pdf: bytes, ocr, overlap: int = DEFAULT_OVERLAP):
+def predict_pdf(model, tokenizer, processor, pdf: bytes, ocr, overlap: int = DEFAULT_OVERLAP,
+                *, reconcile: bool = True):
     import pymupdf
     import torch
 
@@ -110,12 +129,16 @@ def predict_pdf(model, tokenizer, processor, pdf: bytes, ocr, overlap: int = DEF
                 trace.append({
                     'page_index': page_index, 'ocr_words': 0, 'content_tokens': 0,
                     'windows': [], 'word_owners': [],
+                    'boundary_repairs': [], 'duplicate_spans_removed': 0,
                 })
                 continue
             encoding = tokenize_text_page(tokenizer, words)
             image = render_pdf_page(source[page_index])
             pixels = processor(image, return_tensors='pt')['pixel_values']
-            page_spans, page_trace = predict_page(model, encoding, words, pixels, page_index, overlap)
+            page_spans, page_trace = predict_page(model, encoding, words, pixels, page_index, overlap, reconcile)
             spans.extend(page_spans)
             trace.append(page_trace)
-    return assemble_predictions(spans), trace
+    predictions = assemble_predictions(spans)
+    if reconcile:
+        predictions['line_items'] = reconcile_rows(predictions['line_items'])
+    return predictions, trace

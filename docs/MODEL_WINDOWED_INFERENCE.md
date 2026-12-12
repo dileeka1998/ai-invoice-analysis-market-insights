@@ -14,13 +14,13 @@ From the repository root in PowerShell, use the DATA-02 environment and select a
 
 ```powershell
 $run = '.local-runs/model02/<checkpoint-run-directory>'
-.\.venv-data02\Scripts\python.exe -m research.model.predict_windowed --run-dir $run
+.\.venv-data02\Scripts\python.exe -m research.model.predict_windowed --run-dir $run --owner-only
 .\.venv-data05\Scripts\python.exe -m unittest discover -s tests -p test_layoutlmv3_windows.py -v
 ```
 
 The default sample selects a short single-page invoice, a longer single-page invoice, and a multi-page invoice from the tuning split using OCR only. To run specific tuning invoices, repeat the `--document-id` option. The runner checks every supplied ID against the tuning manifest before opening its PDF or OCR.
 
-Each run publishes contract-validated records in `extractions/`, per-page window coverage in `windows/`, and aggregate counts in `summary.json` under a new private directory in `.local-runs/model03/`. Trace offsets are zero-based within the page's content tokens, with the stop offset exclusive. `word_owners` stores the local window index for each OCR word.
+The recorded MODEL-03 run published in `.local-runs/model03/`. The current runner publishes new comparisons in `.local-runs/model04/`, with contract-validated records in `extractions/`, per-page coverage in `windows/`, and aggregate counts in `summary.json`. Trace offsets are zero-based within the page's content tokens, with the stop offset exclusive. `word_owners` stores the local window index for each OCR word. [MODEL-04 comparison guide](MODEL_RECONCILIATION.md)
 
 ## Recorded check
 

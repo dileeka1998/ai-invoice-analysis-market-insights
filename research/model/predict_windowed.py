@@ -21,7 +21,8 @@ from research.model.train_invoice_model import (
 )
 
 CONFIGURATION = 'model03-windowed-bio-v1'
-OUTPUT_ROOT = ROOT / '.local-runs' / 'model03'
+RECONCILED_CONFIGURATION = 'model04-reconciled-bio-v1'
+OUTPUT_ROOT = ROOT / '.local-runs' / 'model04'
 
 
 def tuning_examples(archive, tuning: list[str], tokenizer) -> list[tuple[str, str]]:
@@ -40,7 +41,7 @@ def tuning_examples(archive, tuning: list[str], tokenizer) -> list[tuple[str, st
     raise ValueError('Tuning did not contain the three requested representative shapes.')
 
 
-def run(checkpoint_run: Path, ids: list[str], overlap: int, threads: int) -> tuple[Path, dict]:
+def run(checkpoint_run: Path, ids: list[str], overlap: int, threads: int, reconcile: bool = True) -> tuple[Path, dict]:
     import torch
 
     from research.model.layoutlmv3_invoice import InvoiceLayoutLMv3
@@ -52,7 +53,8 @@ def run(checkpoint_run: Path, ids: list[str], overlap: int, threads: int) -> tup
     model = InvoiceLayoutLMv3.from_finetuned_weights(checkpoint).eval()
 
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
-    run_id = f'model03-{uuid4().hex}'
+    config = RECONCILED_CONFIGURATION if reconcile else CONFIGURATION
+    run_id = f'model04-{uuid4().hex}'
     destination = OUTPUT_ROOT / run_id
     reports = []
     start = perf_counter()
@@ -68,9 +70,9 @@ def run(checkpoint_run: Path, ids: list[str], overlap: int, threads: int) -> tup
         for index, (document_id, kind) in enumerate(examples):
             pdf = archive.read(f'pdfs/{document_id}.pdf')
             ocr = decode_ocr(archive.read(f'ocr/{document_id}.json'))
-            predictions, trace = predict_pdf(model, tokenizer, processor, pdf, ocr, overlap)
+            predictions, trace = predict_pdf(model, tokenizer, processor, pdf, ocr, overlap, reconcile=reconcile)
             record = validate_extraction(model_record(
-                f'{run_id}-{index}', document_id, pdf, ocr, predictions, CONFIGURATION,
+                f'{run_id}-{index}', document_id, pdf, ocr, predictions, config,
                 'Windowed development inference on the tuning split.',
                 'No invoice fields were emitted.', model_revision=f"sha256:{training['checkpoint_sha256']}",
             ))
@@ -88,9 +90,15 @@ def run(checkpoint_run: Path, ids: list[str], overlap: int, threads: int) -> tup
                 ),
                 'header_fields': len(predictions['header_fields']),
                 'line_items': len(predictions['line_items']),
+                'boundary_repairs': sum(len(page['boundary_repairs']) for page in trace),
+                'duplicate_spans_removed': sum(page['duplicate_spans_removed'] for page in trace),
+                'cross_page_rows': sum(
+                    len({field['source']['page_index'] for field in row['fields']}) > 1
+                    for row in predictions['line_items']
+                ),
             })
         summary = {
-            'configuration_id': CONFIGURATION, 'archive_sha256': training['archive_sha256'],
+            'configuration_id': config, 'archive_sha256': training['archive_sha256'],
             'checkpoint_sha256': training['checkpoint_sha256'], 'split': 'tuning',
             'max_model_tokens': MAX_TOKENS, 'overlap_tokens': overlap, 'threads': threads,
             'source_document_ids': [document_id for document_id, _ in examples], 'examples': reports,
@@ -108,11 +116,14 @@ def main():
     parser.add_argument('--document-id', action='append', default=[], help='Explicit tuning ID. Repeat to process multiple PDFs.')
     parser.add_argument('--overlap', type=int, default=DEFAULT_OVERLAP)
     parser.add_argument('--threads', type=int, default=4)
+    parser.add_argument('--owner-only', action='store_true', help='Use the MODEL-03 comparison policy.')
     args = parser.parse_args()
     if args.threads < 1:
         parser.error('--threads must be positive.')
     try:
-        destination, summary = run(private_run(args.run_dir), args.document_id, args.overlap, args.threads)
+        destination, summary = run(
+            private_run(args.run_dir), args.document_id, args.overlap, args.threads, reconcile=not args.owner_only,
+        )
     except (BadZipFile, ValueError, OSError, KeyError, ImportError, RuntimeError) as error:
         parser.exit(1, f'Windowed inference failed ({type(error).__name__}): {error}\n')
     print(f'Private run artifacts: {destination.relative_to(ROOT)}')
