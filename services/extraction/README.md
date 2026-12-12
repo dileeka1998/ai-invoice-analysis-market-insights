@@ -1,6 +1,6 @@
 # APP-03 Invoice extraction worker
 
-The Docker Compose stack runs a Python worker alongside the NestJS API, React frontend, and MySQL. The worker runs English Tesseract OCR locally and passes its words and page geometry to the existing rules for invoice headers and line items. The rules use the same shared word format as the evaluated DocILE baseline. LayoutLMv3 integration is tracked under MODEL-05.
+The Docker Compose stack runs a Python worker alongside the NestJS API, React frontend, and MySQL. The worker runs English Tesseract OCR locally and passes its words and page geometry to the existing rules for invoice headers and line items. The rules use the same shared word format as the evaluated DocILE baseline. The worker can also run the experimental LayoutLMv3 pipeline. See the [invoice processing demo](../../docs/demo/README.md) for how both pipelines read uploads and prepare results for review.
 
 ## Run and test
 

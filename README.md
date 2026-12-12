@@ -11,6 +11,14 @@ The approved final-year development project combines a controlled invoice-extrac
 - The [scoring and measurement protocol](docs/EVALUATION_PROTOCOL.md) defines the planned comparison and reporting rules.
 - The [results index](docs/results/README.md) explains the metrics and links to the local and official test reports.
 
+## Demo walkthrough
+
+Follow a fictional invoice through OCR, extraction, and review in the [invoice processing demo](docs/demo/README.md).
+
+## Additional features
+
+See [Additional features](docs/ADDITIONAL_FEATURES.md) for improvements to the invoice workspace and how to use them.
+
 ## Run the local application
 
 APP-01 includes the React workspace, NestJS API, and MySQL database. The [application foundation guide](docs/APPLICATION_FOUNDATION.md) explains how to start the local Compose stack, sign in with either fictional account, and verify invoice permissions. The Python extraction worker boundary is documented under [services/extraction](services/extraction/README.md).
