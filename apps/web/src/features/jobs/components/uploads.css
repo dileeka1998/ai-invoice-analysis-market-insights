@@ -24,3 +24,9 @@
 .job-brief-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .8rem; }
 .job-brief-content > div { border: 1px solid var(--line); border-radius: .55rem; padding: .85rem; overflow-wrap: anywhere; }
 .job-brief-content h3 { font-size: .9rem; margin: 0 0 .4rem; color: var(--muted); }
+
+.extraction-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem 1rem; }
+.extraction-fields dt { font-weight: 600; text-transform: capitalize; }
+.extraction-fields dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.extraction-items { padding-inline-start: 1.5rem; }
+.extraction-items > li + li { border-top: 1px solid var(--border, #d4ded8); padding-top: .75rem; }

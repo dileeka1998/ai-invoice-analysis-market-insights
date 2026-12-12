@@ -43,6 +43,20 @@ services:
       timeout: 4s
       retries: 15
 
+  extraction:
+    build:
+      context: .
+      dockerfile: services/extraction/Dockerfile
+    environment:
+      DB_HOST: mysql
+      DB_USER: invoice_app
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: invoice_workspace
+    networks: [database]
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     build: ./apps/web
     ports:

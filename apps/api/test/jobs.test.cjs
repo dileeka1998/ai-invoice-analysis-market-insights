@@ -89,6 +89,9 @@ test('validates bytes, rejects unsupported or oversize files, and isolates owner
     for (const key of ['ownerId', 'content', 'idempotencyKey', 'sha256']) assert.equal(key in job, false);
     assert.equal((await view(alice, `/${job.id}`)).status, 200);
     assert.equal((await view(bob, `/${job.id}`)).status, 404);
+    assert.equal((await view('', `/${job.id}/extraction`)).status, 401);
+    assert.equal((await view(bob, `/${job.id}/extraction`)).status, 404);
+    if (!workspace) assert.equal((await view(alice, `/${job.id}/extraction`)).status, 404);
     assert.equal((await brief(bob, job.id)).status, 404);
     assert.equal((await (await view(bob)).json()).some(item => item.id === job.id), false);
   }

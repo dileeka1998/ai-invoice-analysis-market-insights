@@ -19,6 +19,10 @@ export class MemoryJobsRepository extends JobsRepository {
       .slice(0, JOB_LIST_LIMIT);
   }
 
+  async findExtractionForOwner() {
+    return null;
+  }
+
   async findForOwner(ownerId: string, id: string) {
     return [...this.jobs.values()].find(job => job.ownerId === ownerId && job.id === id) ?? null;
   }

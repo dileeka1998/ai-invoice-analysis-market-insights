@@ -29,6 +29,12 @@ export class JobsController {
     return this.jobs.detail(request.session.userId, id);
   }
 
+  @Get(':id/extraction')
+  @Header('Cache-Control', 'no-store')
+  extraction(@Req() request: SignedInRequest, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    return this.jobs.extraction(request.session.userId, id);
+  }
+
   @Post()
   @UseGuards(OriginGuard)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES + 1, files: 1, fields: 0, parts: 2 } }))
