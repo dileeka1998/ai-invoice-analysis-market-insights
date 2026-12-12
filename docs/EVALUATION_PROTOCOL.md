@@ -1,6 +1,6 @@
 # DATA-05 scoring and measurement protocol
 
-Draft for review before final evaluation.
+Evaluation protocol for the EVAL-01 configuration. The [freeze guide](EVALUATION_FREEZE.md) records the locked methods, development evidence, workload, and verification command.
 
 Compare the OCR/rules baseline with fine-tuned LayoutLMv3 on the same DocILE invoices and cached OCR. The main question is whether LayoutLMv3 improves line-item recognition on layouts absent from fitting and tuning. The primary result is the paired difference in restricted-label LIR micro-F1, calculated as LayoutLMv3 minus the baseline.
 
@@ -73,4 +73,4 @@ The fictional check exercises DocILE LIR row matching, exact-text comparison, an
 
 ## Before final scoring
 
-Confirm the target labels, tuning thresholds, environment lock, model checkpoint, baseline revision, OCR configuration, workload and resource limits at EVAL-01. Verify the fictional scoring check and the evaluator's empty, partial and wrong-row handling. Retain private raw predictions, per-document counts and runtime logs. The reserved field labels and extraction scores remain outside DATA-05 development and validation.
+Verify the EVAL-01 manifest before EVAL-02. Use nearest-rank p50 and p95 for the latency summary. Verify the scorer's empty, partial, and wrong-row handling and retain the private raw predictions, per-document counts, and runtime logs. The final scoring run is the first run on the reserved invoices.

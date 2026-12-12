@@ -15,5 +15,6 @@ This index links implementation stages to their delivered code, runnable example
 | MODEL-02 | Bounded LayoutLMv3 fine-tuning, checkpoint reload, and development scoring | [MODEL-02 LayoutLMv3 fine-tuning and development scoring](../MODEL_FINE_TUNING.md) |
 | MODEL-03 | Full-PDF inference with overlapping token windows and source provenance | [MODEL-03 LayoutLMv3 inference with overlapping windows](../MODEL_WINDOWED_INFERENCE.md) |
 | MODEL-04 | Boundary recovery, exact duplicate detection, and cross-page row reconciliation | [MODEL-04 Reconciliation of windowed invoice predictions](../MODEL_RECONCILIATION.md) |
+| EVAL-01 | Frozen evaluation settings, tuning cutoffs, and fitting resource checks | [EVAL-01 Freeze the invoice extraction experiment](../EVALUATION_FREEZE.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
