@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { uploadJobEntity } from '../entities/upload-job.entity';
+import { ExtractedInvoice } from '../models/extracted-invoice';
 import { NewUploadJob } from '../models/upload-job';
 import { JOB_LIST_LIMIT, JobsRepository, SavedUpload } from './jobs.repository';
 
@@ -25,6 +26,15 @@ export class MySqlJobsRepository extends JobsRepository {
 
   listForOwner(ownerId: string) {
     return this.jobs.find({ where: { ownerId }, order: { createdAt: 'DESC', id: 'DESC' }, take: JOB_LIST_LIMIT });
+  }
+
+  async findExtractionForOwner(ownerId: string, id: string): Promise<ExtractedInvoice | null> {
+    const [row] = await this.jobs.query<{ record: ExtractedInvoice }[]>(`
+      SELECT extracted.record FROM extracted_invoices extracted
+      INNER JOIN upload_jobs job ON job.id = extracted.job_id
+      WHERE job.owner_id = ? AND job.id = ? AND job.status = 'completed'
+    `, [ownerId, id]);
+    return row?.record ?? null;
   }
 
   findForOwner(ownerId: string, id: string) {

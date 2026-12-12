@@ -26,6 +26,12 @@ export class JobsService {
     return (await this.jobs.listForOwner(ownerId)).map(job => toPublicJob(job, now));
   }
 
+  async extraction(ownerId: string, id: string) {
+    const record = await this.jobs.findExtractionForOwner(ownerId, id);
+    if (!record) throw new NotFoundException('Extraction result unavailable.');
+    return record;
+  }
+
   async detail(ownerId: string, id: string) {
     const job = await this.jobs.findForOwner(ownerId, id);
     if (!job) throw new NotFoundException('Upload job unavailable.');
