@@ -24,7 +24,7 @@ class ExtractionDeadline(Exception):
     """The job exhausted its processing time."""
 
 
-def _page_images(content: bytes, media_type: str):
+def page_images(content: bytes, media_type: str):
     if media_type == 'application/pdf':
         try:
             with pymupdf.open(stream=content, filetype='pdf') as document:
@@ -74,21 +74,25 @@ def words_from_tsv(payload: bytes, width: int, height: int) -> tuple[Word, ...]:
     return tuple(words)
 
 
+def ocr_tsv(image: bytes, deadline: float, psm: str = '3') -> bytes:
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise ExtractionDeadline
+    try:
+        return subprocess.run(
+            ['tesseract', 'stdin', 'stdout', '-l', 'eng', '--psm', psm, 'tsv'],
+            input=image, capture_output=True, check=True, timeout=remaining,
+        ).stdout
+    except subprocess.TimeoutExpired:
+        raise ExtractionDeadline from None
+
+
 def read_upload(content: bytes, media_type: str, deadline: float) -> SharedOCR:
     pages = []
     fingerprint = hashlib.sha256()
-    for image, width, height in _page_images(content, media_type):
-        remaining = deadline - monotonic()
-        if remaining <= 0:
-            raise ExtractionDeadline
-        try:
-            result = subprocess.run(
-                ['tesseract', 'stdin', 'stdout', '-l', 'eng', '--psm', '3', 'tsv'],
-                input=image, capture_output=True, check=True, timeout=remaining,
-            )
-        except subprocess.TimeoutExpired:
-            raise ExtractionDeadline from None
-        fingerprint.update(f'{width}:{height}:{len(result.stdout)}:'.encode())
-        fingerprint.update(result.stdout)
-        pages.append(words_from_tsv(result.stdout, width, height))
+    for image, width, height in page_images(content, media_type):
+        tsv = ocr_tsv(image, deadline)
+        fingerprint.update(f'{width}:{height}:{len(tsv)}:'.encode())
+        fingerprint.update(tsv)
+        pages.append(words_from_tsv(tsv, width, height))
     return SharedOCR(tuple(pages), fingerprint.hexdigest())

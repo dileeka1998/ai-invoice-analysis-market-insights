@@ -8,7 +8,10 @@ from time import monotonic, sleep
 from mysql import connector
 
 from . import repository
-from .ocr import ExtractionDeadline, InvalidDocument
+from .image_table_recovery import recover_image_table
+from .numbered_tables import numbered_table_rows
+from .ocr import ExtractionDeadline, InvalidDocument, read_upload
+from .pdf_text_tables import recover_pdf_text_rows
 from .predictions import extract, initial_record
 
 
@@ -21,8 +24,13 @@ def process(connection, job, deadline: float, ocr_revision: str) -> None:
     try:
         if hashlib.sha256(job.content).hexdigest() != job.sha256:
             raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
-        raw = extract(job, deadline, ocr_revision)
-        record = initial_record(raw)
+        ocr = read_upload(job.content, job.media_type, deadline)
+        raw = extract(job, deadline, ocr_revision, ocr=ocr)
+        record = initial_record(raw, ocr)
+        if rows := numbered_table_rows(job, ocr, record['lineItems'], deadline):
+            record['lineItems'] = rows
+        record['lineItems'] = recover_image_table(job, record['lineItems'], deadline)
+        record['lineItems'] = recover_pdf_text_rows(job, record, deadline)
     except InvalidDocument as error:
         repository.fail(connection, job.id, str(error))
     except ExtractionDeadline:
