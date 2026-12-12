@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from '../../../shared/ui/Brand';
 import { getJobs, requestJobBrief, uploadInvoice } from '../api/jobs';
 import type { JobBriefResponse, UploadJob } from '../api/jobs';
 import { formatFileSize, statusLabels } from '../utils/job-status';
+import { ExtractionResult } from './ExtractionResult';
 import { JobProgress } from './JobProgress';
 import './uploads.css';
 
@@ -21,9 +22,10 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
-  const [announcement, setAnnouncement] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = jobs?.find(job => job.id === selectedId);
+  const hasActiveJobs = jobs?.some(job => job.status === 'queued' || job.status === 'processing');
+  const updating = loading || busy || refreshing || generating;
 
   useEffect(() => {
     document.title = `Uploads | ${PRODUCT_NAME}`;
@@ -42,6 +44,33 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
     return () => abort.abort();
   }, [onSessionExpired]);
 
+  useEffect(() => {
+    if (!hasActiveJobs || updating) return;
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function poll() {
+      try {
+        const current = await getJobs(abort.signal);
+        if (!abort.signal.aborted) setJobs(current);
+      } catch (failure) {
+        if (abort.signal.aborted) return;
+        if (failure instanceof ApiError && failure.status === 401) {
+          onSessionExpired();
+          return;
+        }
+        // Keep the last displayed status while waiting for the API to recover.
+      }
+      if (!abort.signal.aborted) timer = setTimeout(poll, 3000);
+    }
+
+    timer = setTimeout(poll, 3000);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [hasActiveJobs, updating, onSessionExpired]);
+
   function reportFailure(failure: unknown, fallback: string) {
     if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
     else setError(failure instanceof ApiError ? failure.message : fallback);
@@ -57,7 +86,6 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
     const form = event.currentTarget;
     setBusy(true);
     setError('');
-    setAnnouncement('');
     try {
       const job = await uploadInvoice(file.value, file.key);
       setJobs(current => [job, ...(current ?? []).filter(item => item.id !== job.id)].slice(0, 50));
@@ -65,7 +93,6 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
       setBrief(undefined);
       setFile(undefined);
       form.reset();
-      setAnnouncement(`${job.filename}: ${statusLabels[job.status]}.`);
     } catch (failure) {
       reportFailure(failure, 'Unable to upload. Submit again to retry the same request.');
     } finally {
@@ -103,7 +130,6 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
     setBrief(undefined);
   }
 
-  const updating = loading || busy || refreshing || generating;
   return <main className="content upload-workspace">
     <h1 ref={heading} tabIndex={-1}>Uploads</h1>
     <form className="upload-card" onSubmit={submit} aria-busy={busy}>
@@ -121,7 +147,7 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
       {busy && <progress aria-label="Uploading invoice" />}
     </form>
     {error && <p className="error" role="alert">{error}</p>}
-    <p role="status" className="upload-status">{announcement}</p>
+    <p role="status" className="upload-status">{selected && `${selected.filename}: ${statusLabels[selected.status]}.`}</p>
     <section className="upload-card" aria-labelledby="upload-jobs">
       <div className="upload-section-header">
         <h2 id="upload-jobs">Upload jobs</h2>
@@ -145,6 +171,8 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
         {generating ? 'Preparing brief…' : 'Generate upload brief'}
       </button>}
     </section>
+    {selected?.status === 'completed' && <ExtractionResult key={selected.id} job={selected}
+      onSessionExpired={onSessionExpired} />}
     {selected && brief && <Suspense fallback={<p role="status">Loading upload brief…</p>}>
       <JobBrief key={selected.id} job={selected} brief={brief} />
     </Suspense>}

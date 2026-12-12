@@ -12,6 +12,24 @@ export interface UploadJob {
   failureReason: string | null;
 }
 
+export interface ExtractedField {
+  id: string;
+  label: string;
+  value: string;
+  source: { pageIndex: number; bbox: [number, number, number, number] };
+}
+
+export interface ExtractedInvoice {
+  jobId: string;
+  pageCount: number;
+  headerFields: ExtractedField[];
+  lineItems: { id: number; fields: ExtractedField[] }[];
+}
+
+export function getExtraction(id: string, signal: AbortSignal) {
+  return request<ExtractedInvoice>(`upload-jobs/${encodeURIComponent(id)}/extraction`, { signal });
+}
+
 export interface JobBriefResponse {
   response: string;
   source: 'local' | 'model';
