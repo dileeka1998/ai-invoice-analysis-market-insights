@@ -12,7 +12,7 @@ export class AuthModule {
       imports: [usersModule],
       controllers: [AuthController],
       providers: [AuthService, OriginGuard, SessionGuard, { provide: PUBLIC_ORIGIN, useValue: publicOrigin }],
-      exports: [SessionGuard],
+      exports: [OriginGuard, PUBLIC_ORIGIN, SessionGuard],
     };
   }
 }

@@ -6,7 +6,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --enable-source-maps dist/main.js",
     "start:local": "node --env-file=../../.env --enable-source-maps dist/main.js",
-    "test": "npm run build && node --test test/access.test.cjs"
+    "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

@@ -1,0 +1,25 @@
+import { NewUploadJob } from '../models/upload-job';
+import { JOB_LIST_LIMIT, JobsRepository } from './jobs.repository';
+
+export class MemoryJobsRepository extends JobsRepository {
+  private readonly jobs = new Map<string, NewUploadJob>();
+
+  async saveOnce(candidate: NewUploadJob) {
+    const key = `${candidate.ownerId}:${candidate.idempotencyKey}`;
+    const existing = this.jobs.get(key);
+    if (existing) return { job: existing, created: false };
+    this.jobs.set(key, candidate);
+    return { job: candidate, created: true };
+  }
+
+  async listForOwner(ownerId: string) {
+    return [...this.jobs.values()].filter(job => job.ownerId === ownerId)
+      .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime() ||
+        second.id.localeCompare(first.id))
+      .slice(0, JOB_LIST_LIMIT);
+  }
+
+  async findForOwner(ownerId: string, id: string) {
+    return [...this.jobs.values()].find(job => job.ownerId === ownerId && job.id === id) ?? null;
+  }
+}

@@ -1,0 +1,14 @@
+import { NewUploadJob, UploadJob } from '../models/upload-job';
+
+export interface SavedUpload {
+  job: UploadJob;
+  created: boolean;
+}
+
+export const JOB_LIST_LIMIT = 50;
+
+export abstract class JobsRepository {
+  abstract saveOnce(candidate: NewUploadJob): Promise<SavedUpload>;
+  abstract listForOwner(ownerId: string): Promise<UploadJob[]>;
+  abstract findForOwner(ownerId: string, id: string): Promise<UploadJob | null>;
+}

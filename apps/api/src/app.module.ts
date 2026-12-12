@@ -4,6 +4,7 @@ import { AppConfig } from './config';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { InvoicesModule } from './invoices/invoices.module';
+import { JobsModule } from './jobs/jobs.module';
 import { UsersModule } from './users/users.module';
 
 @Module({})
@@ -20,6 +21,7 @@ export class AppModule {
         ...(config.database ? [DatabaseModule.register(config.database, config.demo)] : []),
         auth,
         invoices,
+        JobsModule.register(useMysql, auth),
       ],
       controllers: [HealthController],
     };
