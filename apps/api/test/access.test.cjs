@@ -1,0 +1,109 @@
+require('reflect-metadata');
+const { randomBytes } = require('node:crypto');
+const assert = require('node:assert/strict');
+const { after, before, test } = require('node:test');
+const { createApplication } = require('../dist/app.js');
+
+const workspace = process.env.APP01_TEST_URL && new URL(process.env.APP01_TEST_URL);
+if (workspace && (workspace.protocol !== 'http:' || workspace.hostname !== '127.0.0.1')) {
+  throw new Error('Run the fictional HTTP checks against a local APP-01 workspace.');
+}
+const origin = workspace ? workspace.origin : 'http://127.0.0.1:5173';
+let app, base;
+
+before(async () => {
+  if (workspace) {
+    base = workspace.origin;
+    return;
+  }
+  app = await createApplication({
+    host: '127.0.0.1', port: 0, publicOrigin: origin,
+    sessionSecret: randomBytes(32).toString('hex'), demo: true,
+  }, true);
+  await app.listen(0, '127.0.0.1');
+  base = await app.getUrl();
+});
+
+after(async () => { if (app) await app.close(); });
+
+function post(path, body, cookie, source = origin) {
+  return fetch(`${base}/api/${path}`, {
+    method: 'POST',
+    headers: {
+      Origin: source,
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+function get(path, cookie) {
+  return fetch(`${base}/api/${path}`, { headers: cookie ? { Cookie: cookie } : {} });
+}
+
+async function signIn(email, password) {
+  const result = await post('session', { email, password });
+  assert.equal(result.status, 200);
+  const cookie = result.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Strict/);
+  assert.match(cookie, /Path=\/api/);
+  assert.equal('passwordHash' in await result.json(), false);
+  return cookie.split(';')[0];
+}
+
+test('authentication is required for listing and direct invoice requests', async () => {
+  assert.equal((await get('invoices')).status, 401);
+  assert.equal((await get('invoices/inv-1001')).status, 401);
+  assert.equal((await post('session', { email: 'alice@example.test', password: 'wrong' })).status, 401);
+  assert.equal((await post('session', { email: 'missing@example.test', password: 'wrong' })).status, 401);
+});
+
+test('sign-in validates DTO fields and preserves normalized email lookup', async () => {
+  for (const [body, message] of [
+    [{ email: 'not-an-email', password: 'Invoice-Alice-2026!' }, 'Enter a valid email address.'],
+    [{ email: 'alice@example.test', password: 123 }, 'Enter your password.'],
+    [{ email: 'alice@example.test' }, 'Enter your password.'],
+    [{ email: 'alice@example.test', password: '' }, 'Enter your password.'],
+    [{ email: 'alice@example.test', password: 'x'.repeat(257) }, 'Password must be at most 256 characters.'],
+  ]) {
+    const response = await post('session', body);
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.ok((await response.json()).message.includes(message));
+  }
+
+  const response = await post('session', {
+    email: '  ALICE@EXAMPLE.TEST  ', password: 'Invoice-Alice-2026!', userId: 'bob',
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).email, 'alice@example.test');
+});
+
+test('the server scopes invoice lists and detail requests to the signed-in owner', async () => {
+  const alice = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  const bob = await signIn('bob@example.test', 'Invoice-Bob-2026!');
+  const aliceList = await (await get('invoices?ownerId=bob', alice)).json();
+  const bobList = await (await get('invoices', bob)).json();
+  assert.deepEqual(aliceList.map(row => row.id), ['inv-1001', 'inv-1002']);
+  assert.deepEqual(bobList.map(row => row.id), ['inv-2001']);
+  assert.equal('ownerId' in aliceList[0], false);
+  assert.equal((await get('invoices/inv-1001', alice)).status, 200);
+  assert.equal((await get('invoices/inv-2001', bob)).status, 200);
+  const foreign = await get('invoices/inv-2001', alice);
+  const absent = await get('invoices/unknown', alice);
+  assert.equal(foreign.status, 404);
+  assert.deepEqual(await foreign.json(), await absent.json());
+  assert.equal((await get('invoices/inv-1001', bob)).status, 404);
+});
+
+test('sign-out revokes the session and foreign origins cannot change it', async () => {
+  const cookie = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  assert.equal((await post('session', { email: 'bob@example.test', password: 'Invoice-Bob-2026!' },
+    undefined, 'http://127.0.0.1:5999')).status, 403);
+  assert.equal((await post('session/sign-out', undefined, cookie, 'http://127.0.0.1:5999')).status, 403);
+  assert.equal((await get('session', cookie)).status, 200);
+  assert.equal((await post('session/sign-out', undefined, cookie)).status, 204);
+  assert.equal((await get('session', cookie)).status, 401);
+});

@@ -1,0 +1,19 @@
+.sign-in { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+.welcome {
+  color: #fff; padding: clamp(2rem, 7vw, 7rem); display: flex; flex-direction: column; justify-content: space-between;
+  background: radial-gradient(ellipse at 18% 82%, #164339, var(--ink) 64%); gap: 6rem;
+}
+.welcome h1 { font-size: clamp(3.25rem, 7.4vw, 7.25rem); margin-bottom: 1.35rem; }
+.welcome p { margin-bottom: 0; color: #d4e0dd; line-height: 1.55; }
+.sign-in-form { display: grid; place-items: center; padding: 3rem 1.5rem; }
+.sign-in-form form { width: min(100%, 26rem); display: grid; gap: 1.15rem; }
+.sign-in-form label { display: grid; gap: .45rem; font-weight: 600; }
+.sign-in-form input { min-width: 0; border: 1px solid #aab8b1; border-radius: .5rem; background: var(--paper); padding: .75rem .85rem; color: var(--ink); }
+.sign-in-form .primary { margin-top: .4rem; }
+.sign-in-form .error { margin: 0; }
+
+@media (max-width: 760px) {
+  .sign-in { display: block; }
+  .welcome { gap: 2.75rem; }
+  .welcome h1 { font-size: 3.4rem; }
+}
