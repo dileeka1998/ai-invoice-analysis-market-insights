@@ -1,4 +1,4 @@
-import { request, requestResponse } from '../../../shared/api/client';
+import { ApiError, request, requestResponse } from '../../../shared/api/client';
 import type { ExtractedField, ExtractedLineItem } from '../../jobs/api/jobs';
 
 export interface CustomFieldDefinition {
@@ -25,7 +25,7 @@ export interface ReviewField {
   sourcePage?: number;
 }
 
-export interface ReviewChange {
+interface ReviewFieldChange {
   fieldId: string;
   label: string;
   printedLabel?: string;
@@ -37,13 +37,18 @@ export interface ReviewChange {
   afterPage?: number | null;
 }
 
+type ReviewChange = ReviewFieldChange | { event: 'verified'; currencyUnresolved?: true } | { event: 'reopened' };
+
 export interface InvoiceReview {
   revision: number;
+  status: 'extracted' | 'corrected' | 'verified';
+  guidance?: { currencyUnresolved: boolean; grandTotalMissing: boolean; missingAnalysisFields?: string[] };
+  verification: { revision: number; actorId: string; verifiedAt: string; currencyUnresolved?: true } | null;
   pageCount: number;
   customFields: CustomFieldDefinition[];
   headerFields: ReviewField[];
   lineItems: (Pick<ExtractedLineItem, 'id' | 'provenance'> & { fields: ReviewField[] })[];
-  history: { revision: number; createdAt: string; changes: ReviewChange[] }[];
+  history: { revision: number; actorId: string; createdAt: string; changes: ReviewChange[] }[];
 }
 
 export interface NewReviewRow {
@@ -51,6 +56,7 @@ export interface NewReviewRow {
   quantity: string;
   unitPrice: string;
   amount: string;
+  sourcePage?: number | null;
   columns?: (ReviewValue & { definitionId: string })[];
 }
 
@@ -73,8 +79,29 @@ export function saveReview(id: string, payload: {
   newRows: NewReviewRow[];
   customFields: CustomFieldDefinition[];
 }) {
-  return request<InvoiceReview>(reviewPath(id), {
+  return withAnalysisWarning('save', acknowledged => request<InvoiceReview>(reviewPath(id), {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, acknowledgeAnalysisWarnings: acknowledged }),
+  }));
+}
+
+export function changeReviewStatus(id: string, action: 'verify' | 'reopen', revision: number) {
+  const send = (acknowledged?: boolean) => request<InvoiceReview>(`${reviewPath(id)}/${action}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision,
+      acknowledgeAnalysisWarnings: acknowledged, allowUnresolvedCurrency: acknowledged || undefined }),
   });
+  return action === 'verify' ? withAnalysisWarning('verify', send) : send();
+}
+
+async function withAnalysisWarning(action: 'save' | 'verify', send: (acknowledged: boolean) => Promise<InvoiceReview>) {
+  try {
+    return await send(false);
+  } catch (error) {
+    if (!(error instanceof ApiError) || !['ANALYSIS_FIELDS_INCOMPLETE', 'CURRENCY_UNRESOLVED'].includes(error.code ?? '')) throw error;
+    const missing = error.code === 'CURRENCY_UNRESOLVED' ? 'Still missing: Currency.' : error.message;
+    if (window.confirm(`${missing}\n\nMissing values can limit answers and charts. Select OK to ${action} anyway, or Cancel to return to the invoice.`)) {
+      return send(true);
+    }
+    return undefined;
+  }
 }

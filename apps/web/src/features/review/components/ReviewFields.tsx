@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react';
 import type { ReviewField } from '../api/review';
 import { fieldLabel } from '../../../shared/utils/field-label';
 
-export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCount, onSourcePage }: {
+export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCount, onSourcePage, readOnly }: {
   fields: ReviewField[];
   draft: Record<string, string>;
   selected?: string;
@@ -11,6 +11,7 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
   onSelect: (field: ReviewField) => void;
   pageCount?: number;
   onSourcePage?: (field: ReviewField, page: number | null) => void;
+  readOnly?: boolean;
 }) {
   const prefix = useId();
   return <div className="review-field-grid">
@@ -19,16 +20,20 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
       const label = fieldLabel(field.label, field.custom?.printedLabel ?? field.printedLabel);
       const original = field.edited && field.originalValue !== null ? field.originalValue : undefined;
       const page = field.source?.pageIndex ?? field.sourcePage;
-      const state = field.edited ? 'Corrected' : field.originalValue === null && !field.custom ? 'Missing' : undefined;
+      const value = draft[field.id] ?? field.value;
+      const terms = /^(?:printed_)?terms(?:\s+(?:and|&)\s+|_and_)conditions\s*[:=]?$/i.test(field.label.trim());
+      const missing = !terms && !value.trim() && (!field.custom || (field.custom.scope === 'document'
+        && /^(?:(?:invoice\s+)?currency|grand total|invoice total)\s*[:=]?$/i.test(field.custom.printedLabel.trim())));
+      const state = missing ? 'Missing' : field.edited ? 'Corrected' : undefined;
       const description = [state && `${id}-state`, original !== undefined && `${id}-original`].filter(Boolean).join(' ');
       const input = {
-        id, value: draft[field.id] ?? field.value, maxLength: 1000,
+        id, value, maxLength: 1000, readOnly,
         'aria-describedby': description || undefined,
         onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onEdit(field, event.currentTarget.value),
       };
-      const multiline = field.label === 'line_item_description' || field.label === 'vendor_name'
+      const multiline = terms || field.label === 'line_item_description' || field.label === 'vendor_name'
         || field.value.includes('\n') || field.originalValue?.includes('\n') || input.value.includes('\n');
-      return <div key={field.id} className="review-field" data-selected={selected === field.id}
+      return <div key={field.id} className="review-field" data-selected={selected === field.id} data-missing={missing}
         data-multiline={multiline}>
         <div className="review-field-heading">
           <label htmlFor={id}>{label}</label>
@@ -37,8 +42,8 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
             onClick={() => onSelect(field)}>Page {page + 1}</button>}
           {state && <span className="review-field-state" id={`${id}-state`}>{state}</span>}
         </div>
-        {multiline ? <textarea {...input} rows={2} /> : <input {...input} />}
-        {field.custom && onSourcePage && pageCount && <label className="review-manual-page">
+        {multiline ? <textarea {...input} rows={terms ? 3 : 2} /> : <input {...input} />}
+        {!readOnly && !field.source && onSourcePage && pageCount && <label className="review-manual-page">
           <span>Source page</span>
           <select aria-label={`Source page for ${label}`} value={field.sourcePage ?? ''}
             onChange={event => {

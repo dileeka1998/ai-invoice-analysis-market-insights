@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsInt, IsString, IsUUID, Length, MaxLength, Min,
+  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsString, IsUUID, Length, MaxLength, Min,
   ValidateIf, ValidateNested,
 } from 'class-validator';
 import type { CustomFieldDefinition } from '../models/invoice-review';
@@ -61,6 +61,11 @@ class NewReviewRowDto {
   @MaxLength(1000)
   amount!: string;
 
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(0)
+  sourcePage?: number | null;
+
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayMaxSize(40)
@@ -70,11 +75,25 @@ class NewReviewRowDto {
   columns?: NewColumnValueDto[];
 }
 
-export class SaveReviewDto {
+export class ReviewRevisionDto {
   @IsInt()
   @Min(0)
   revision!: number;
+}
 
+class ReviewWithWarningsDto extends ReviewRevisionDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  acknowledgeAnalysisWarnings?: boolean;
+}
+
+export class VerifyReviewDto extends ReviewWithWarningsDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  allowUnresolvedCurrency?: boolean;
+}
+
+export class SaveReviewDto extends ReviewWithWarningsDto {
   @IsArray()
   @ArrayMaxSize(250)
   @ArrayUnique((edit: FieldEditDto | null) => edit?.fieldId)

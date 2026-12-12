@@ -4,11 +4,18 @@ import { customFieldId, rowLabels, toInvoiceReview } from '../mappers/invoice-re
 import { MAX_CUSTOM_FIELDS, MAX_MANUAL_ROWS } from '../models/invoice-review';
 import type { CustomFieldDefinition, ReviewChange, ReviewField } from '../models/invoice-review';
 import { InvoiceReviewRepository } from '../repositories/invoice-review.repository';
+import { requireAnalysisConfirmation, requireVerifiableFields } from '../utils/verification';
 
 function definitionKey(field: CustomFieldDefinition) {
   const label = field.printedLabel.normalize('NFKC').toLowerCase();
   const section = field.section?.normalize('NFKC').toLowerCase() ?? '';
   return JSON.stringify([field.scope, section, label]);
+}
+
+function requireCurrentRevision(requested: number, current: number) {
+  if (requested !== current) {
+    throw new ConflictException('This invoice has newer changes. Reload the review and try again.');
+  }
 }
 
 @Injectable()
@@ -24,11 +31,33 @@ export class InvoiceReviewService {
     return this.reviews.source(ownerId, jobId);
   }
 
+  async verify(ownerId: string, jobId: string, revision: number, allowUnresolvedCurrency = false,
+    acknowledgeAnalysisWarnings?: boolean) {
+    const result = await this.reviews.append(ownerId, jobId, ({ extracted, snapshot, history }) => {
+      requireCurrentRevision(revision, history[0]?.revision ?? 0);
+      if (snapshot.status === 'verified') return { snapshot, changes: [] };
+      const review = toInvoiceReview(extracted, snapshot, history);
+      requireAnalysisConfirmation(review, acknowledgeAnalysisWarnings);
+      const unresolved = requireVerifiableFields(review, allowUnresolvedCurrency || acknowledgeAnalysisWarnings === true);
+      const currency = unresolved ? { currencyUnresolved: true as const } : {};
+      return { snapshot: { ...snapshot, status: 'verified', ...currency }, changes: [{ event: 'verified', ...currency }] };
+    });
+    return toInvoiceReview(result.extracted, result.snapshot, result.history);
+  }
+
+  async reopen(ownerId: string, jobId: string, revision: number) {
+    const result = await this.reviews.append(ownerId, jobId, ({ snapshot, history }) => {
+      requireCurrentRevision(revision, history[0]?.revision ?? 0);
+      if (snapshot.status !== 'verified') throw new BadRequestException('Only a verified invoice can be reopened.');
+      return { snapshot: { ...snapshot, status: 'corrected', currencyUnresolved: undefined }, changes: [{ event: 'reopened' }] };
+    });
+    return toInvoiceReview(result.extracted, result.snapshot, result.history);
+  }
+
   async save(ownerId: string, jobId: string, input: SaveReviewDto) {
     const result = await this.reviews.append(ownerId, jobId, ({ extracted, snapshot, history }) => {
-      if (input.revision !== (history[0]?.revision ?? 0)) {
-        throw new ConflictException('This invoice has newer changes. Reload the review before saving.');
-      }
+      requireCurrentRevision(input.revision, history[0]?.revision ?? 0);
+      if (snapshot.status === 'verified') throw new ConflictException('Reopen the verified invoice before saving changes.');
       const addedRows = snapshot.addedRows + input.newRows.length;
       if (addedRows > MAX_MANUAL_ROWS) {
         throw new BadRequestException('This invoice can have up to 100 manually added rows.');
@@ -95,14 +124,15 @@ export class InvoiceReviewService {
 
       const expanded = toInvoiceReview(extracted, { values, addedRows, customFields, sourcePages }, history, true);
       for (const [index, row] of expanded.lineItems.slice(current.lineItems.length).entries()) {
-        const { description, quantity, unitPrice, amount, columns = [] } = input.newRows[index];
+        const { description, quantity, unitPrice, amount, sourcePage, columns = [] } = input.newRows[index];
         const entries = [description, quantity, unitPrice, amount];
         if (![...entries, ...columns.map(cell => cell.value)].some(value => value.trim())) {
           throw new BadRequestException('Enter a value for each new line item.');
         }
         const cells = new Map(row.fields.map(field => [field.id, field]));
         for (const [column, label] of rowLabels.entries()) {
-          edit(cells.get(`manual-row-${row.id}-${label}`)!, row.id, entries[column]);
+          const value = entries[column];
+          edit(cells.get(`manual-row-${row.id}-${label}`)!, row.id, value, value.trim() ? sourcePage : undefined);
         }
         for (const cell of columns) {
           const field = cells.get(customFieldId(cell.definitionId, row.id));
@@ -110,7 +140,9 @@ export class InvoiceReviewService {
           edit(field, row.id, cell.value, cell.sourcePage);
         }
       }
-      return { snapshot: { values, addedRows, customFields, sourcePages }, changes };
+      const next = { values, addedRows, customFields, sourcePages, status: 'corrected' as const };
+      if (changes.length) requireAnalysisConfirmation(toInvoiceReview(extracted, next, history), input.acknowledgeAnalysisWarnings);
+      return { snapshot: next, changes };
     });
     return toInvoiceReview(result.extracted, result.snapshot, result.history);
   }

@@ -1,9 +1,12 @@
 import type { ExtractedField, ExtractedInvoice } from '../../jobs/models/extracted-invoice';
 import type { CustomFieldDefinition, InvoiceReview, ReviewField, ReviewRevision, ReviewSnapshot } from '../models/invoice-review';
+import { isGrandTotal, isInvoiceCurrency, reviewGuidance } from '../utils/verification';
 
 const headerLabels = [
-  'document_id', 'vendor_name', 'date_issue', 'amount_total_gross', 'amount_due', 'currency_code_amount_due',
+  'vendor_name', 'date_issue', 'amount_total_gross', 'invoice_currency', 'terms_and_conditions',
+  'document_id', 'amount_due', 'currency_code_amount_due',
 ];
+const visibleHeaderLabels = headerLabels.slice(0, 5);
 export const rowLabels = ['line_item_description', 'line_item_quantity', 'line_item_unit_price_gross', 'line_item_amount_gross'];
 
 export function customFieldId(id: string, rowId?: number) {
@@ -29,10 +32,12 @@ export function toInvoiceReview(
     });
   }
 
-  function fields(original: ExtractedField[], labels: string[], missingId: (label: string) => string): ReviewField[] {
+  function fields(original: ExtractedField[], labels: string[], missingId: (label: string) => string,
+    shown: string[], represented: string[] = []): ReviewField[] {
     const manual = labels.filter(label => !original.some(field => field.label === label))
       .map(label => ({ id: missingId(label), label, printedLabel: undefined, source: null, originalValue: null }))
-      .filter(({ id }) => includeEditableDefaults || Object.hasOwn(snapshot.values, id) || Object.hasOwn(sourcePages, id));
+      .filter(({ id, label }) => includeEditableDefaults || Object.hasOwn(snapshot.values, id) || Object.hasOwn(sourcePages, id)
+        || (shown.includes(label) && !represented.includes(label)));
 
     const entries = [
       ...original.map(field => ({ ...field, originalValue: field.printedValue ?? field.value })),
@@ -51,17 +56,28 @@ export function toInvoiceReview(
   const manual: ExtractedInvoice['lineItems'] = Array.from({ length: snapshot.addedRows }, (_, index) => ({
     id: firstManualId + index, fields: [] as ExtractedField[],
   }));
-  return {
-    revision: history[0]?.revision ?? 0, pageCount: extracted.pageCount, history, customFields,
-    headerFields: [
-      ...fields(extracted.headerFields, headerLabels, label => `manual-header-${label}`),
-      ...customEntries(documentFields),
+  const latest = history[0];
+  const status = snapshot.status ?? (latest ? 'corrected' : 'extracted');
+  const manualDocumentFields = customEntries(documentFields);
+  const present = [...extracted.headerFields, ...manualDocumentFields];
+  const represented = [present.some(isGrandTotal) ? 'amount_total_gross' : '',
+    present.some(isInvoiceCurrency) ? 'invoice_currency' : '',
+    present.some(field => /^(?:printed_)?terms(?:\s+(?:and|&)\s+|_and_)conditions\s*[:=]?$/i.test(field.label.trim()))
+      ? 'terms_and_conditions' : ''];
+  const headerFields = [...fields(extracted.headerFields, headerLabels, label => `manual-header-${label}`,
+    visibleHeaderLabels, represented), ...manualDocumentFields];
+  const lineItems = [...extracted.lineItems, ...manual].map(row => ({
+    id: row.id, ...(row.provenance ? { provenance: row.provenance } : {}), fields: [
+      ...fields(row.fields, rowLabels, label => `manual-row-${row.id}-${label}`, rowLabels),
+      ...customEntries(columns, row.id),
     ],
-    lineItems: [...extracted.lineItems, ...manual].map(row => ({
-      id: row.id, ...(row.provenance ? { provenance: row.provenance } : {}), fields: [
-        ...fields(row.fields, rowLabels, label => `manual-row-${row.id}-${label}`),
-        ...customEntries(columns, row.id),
-      ],
-    })),
+  }));
+  return {
+    revision: latest?.revision ?? 0, status,
+    guidance: reviewGuidance(headerFields, lineItems),
+    verification: status === 'verified' && latest
+      ? { revision: latest.revision, actorId: latest.actorId, verifiedAt: latest.createdAt,
+          ...(snapshot.currencyUnresolved ? { currencyUnresolved: true } : {}) } : null,
+    pageCount: extracted.pageCount, history, customFields, headerFields, lineItems,
   };
 }

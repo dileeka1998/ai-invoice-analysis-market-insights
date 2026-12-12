@@ -19,7 +19,7 @@ export interface ReviewField {
   sourcePage?: number;
 }
 
-export interface ReviewChange {
+export interface ReviewFieldChange {
   fieldId: string;
   label: string;
   printedLabel?: string;
@@ -31,21 +31,30 @@ export interface ReviewChange {
   afterPage?: number | null;
 }
 
+export type ReviewStatus = 'extracted' | 'corrected' | 'verified';
+export type ReviewChange = ReviewFieldChange | { event: 'verified'; currencyUnresolved?: true } | { event: 'reopened' };
+
 export interface ReviewSnapshot {
   values: Record<string, string>;
   addedRows: number;
   customFields?: CustomFieldDefinition[];
   sourcePages?: Record<string, number>;
+  status?: 'corrected' | 'verified';
+  currencyUnresolved?: true;
 }
 
 export interface ReviewRevision {
   revision: number;
+  actorId: string;
   createdAt: string;
   changes: ReviewChange[];
 }
 
 export interface InvoiceReview {
   revision: number;
+  status: ReviewStatus;
+  guidance: { currencyUnresolved: boolean; grandTotalMissing: boolean; missingAnalysisFields: string[] };
+  verification: { revision: number; actorId: string; verifiedAt: string; currencyUnresolved?: true } | null;
   pageCount: number;
   customFields: CustomFieldDefinition[];
   headerFields: ReviewField[];

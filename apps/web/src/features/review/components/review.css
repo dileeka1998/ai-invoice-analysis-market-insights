@@ -30,6 +30,16 @@
   letter-spacing: -.04em;
 }
 .review-title p { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.review-status {
+  margin-block-start: .15rem;
+  padding: .14rem .45rem;
+  border: 1px solid var(--line);
+  border-radius: .3rem;
+  color: var(--ink);
+  font-size: .74rem;
+  font-weight: 650;
+}
+.review-status[data-status="verified"] { border-color: #badbd0; background: #e9f6ef; color: var(--accent); }
 .review-back {
   display: inline-flex;
   align-items: center;
@@ -43,7 +53,7 @@
 }
 .review-back:hover { text-decoration: underline; text-underline-offset: .16rem; }
 .review-actions { display: flex; align-items: center; justify-content: end; gap: .75rem; flex: none; }
-.review-actions .primary { padding: .62rem .9rem; white-space: nowrap; font-size: .875rem; }
+.review-actions :is(.primary, .secondary) { padding: .62rem .9rem; white-space: nowrap; font-size: .875rem; }
 .review-save-status { margin: 0; color: var(--muted); font-size: .8rem; }
 .review-save-status:empty { display: none; }
 
@@ -156,6 +166,11 @@
 }
 .review-field textarea { resize: vertical; field-sizing: content; min-block-size: 2.25rem; max-block-size: 9rem; }
 .review-field[data-selected="true"] :is(input, textarea) { border-color: var(--accent); background: #f2fcf6; }
+.review-field[data-missing="true"] :is(input, textarea), .review-new-value[data-missing="true"] {
+  border-color: #bf8f27;
+  background: #fff6d6;
+}
+.review-field[data-missing="true"] .review-field-state { color: #72500c; }
 .review-field-state { font-size: .72rem; color: var(--muted); }
 .review-source-link {
   padding: .12rem .35rem;
@@ -181,9 +196,9 @@
   .review-header { align-items: center; }
   .review-line-item .review-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .review-actions { display: grid; justify-items: end; gap: .3rem; text-align: end; }
-  .review-save-status { grid-row: 2; }
+  .review-save-status { grid-row: 3; }
   .review-title h1 { font-size: 1.35rem; }
-  .review-actions .primary { padding-inline: .6rem; }
+  .review-actions .primary { max-inline-size: 10rem; padding-inline: .6rem; white-space: normal; }
 }
 
 .review-add-field { padding: .65rem .95rem; border-block-start: 1px solid var(--line); }
