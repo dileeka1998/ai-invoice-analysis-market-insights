@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError } from '../../../shared/api/client';
-import { Brand } from '../../../shared/ui/Brand';
+import { Brand, PRODUCT_NAME } from '../../../shared/ui/Brand';
 import { signIn } from '../api/session';
 import type { User } from '../api/session';
 import './sign-in.css';
@@ -18,7 +18,7 @@ export function SignIn({ onSignIn, focusHeading }: SignInProps) {
   const errorSummary = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    document.title = 'Sign in | Invoice Workspace';
+    document.title = `Sign in | ${PRODUCT_NAME}`;
     if (focusHeading) title.current?.focus();
   }, [focusHeading]);
 
@@ -47,8 +47,8 @@ export function SignIn({ onSignIn, focusHeading }: SignInProps) {
     <section className="welcome">
       <Brand />
       <div>
-        <h1>Invoice<br />Workspace</h1>
-        <p>View your invoices, suppliers, and totals in one place.</p>
+        <h1>AI Invoice Analysis<br />&amp; Market Insights</h1>
+        <p>Upload invoices and review your suppliers and totals.</p>
       </div>
     </section>
     <section className="sign-in-form" aria-labelledby="sign-in-title">

@@ -2,8 +2,10 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseConfig } from '../config';
 import { invoiceEntity } from '../invoices/entities/invoice.entity';
+import { uploadJobEntity } from '../jobs/entities/upload-job.entity';
 import { userEntity } from '../users/entities/user.entity';
 import { InitialWorkspace1765584000000 } from './migrations/initial-workspace.migration';
+import { UploadJobs1765584000001 } from './migrations/upload-jobs.migration';
 import { DemoSeeder } from './seeds/demo.seeder';
 
 @Module({})
@@ -20,8 +22,8 @@ export class DatabaseModule {
         database: config.database,
         extra: { allowPublicKeyRetrieval: config.allowPublicKeyRetrieval },
         charset: 'utf8mb4',
-        entities: [userEntity, invoiceEntity],
-        migrations: [InitialWorkspace1765584000000],
+        entities: [userEntity, invoiceEntity, uploadJobEntity],
+        migrations: [InitialWorkspace1765584000000, UploadJobs1765584000001],
         migrationsRun: true,
         migrationsTransactionMode: 'none',
         synchronize: false,

@@ -30,6 +30,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: invoice_workspace
       DB_ALLOW_LOCAL_KEY_RETRIEVAL: "true"
+      OPENUI_API_BASE_URL: ${OPENUI_API_BASE_URL:-}
+      OPENUI_MODEL: ${OPENUI_MODEL:-}
+      OPENUI_API_KEY: ${OPENUI_API_KEY:-}
     networks: [default, database]
     depends_on:
       mysql:

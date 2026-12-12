@@ -1,0 +1,142 @@
+require('reflect-metadata');
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { createServer } = require('node:http');
+const { after, before, test } = require('node:test');
+const { createApplication } = require('../dist/app.js');
+const { toPublicJob } = require('../dist/jobs/mappers/job.mapper.js');
+
+const workspace = process.env.APP01_TEST_URL && new URL(process.env.APP01_TEST_URL);
+if (workspace && (workspace.protocol !== 'http:' || workspace.hostname !== '127.0.0.1')) {
+  throw new Error('Run the upload tests against a local workspace.');
+}
+const origin = workspace?.origin ?? 'http://127.0.0.1:5173';
+const pdf = Buffer.from('%PDF-1.7\n%%EOF\n');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF1sAAAAASUVORK5CYII=', 'base64');
+const jpeg = Buffer.from([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 255, 217]);
+let app, base, provider, sent, layout;
+
+before(async () => {
+  if (workspace) {
+    base = workspace.origin;
+    return;
+  }
+  provider = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    sent = JSON.parse(Buffer.concat(chunks).toString());
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify({ choices: [{ message: { content: layout } }] }));
+  });
+  await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
+  process.env.OPENUI_API_BASE_URL = `http://127.0.0.1:${provider.address().port}/v1`;
+  process.env.OPENUI_MODEL = 'test-model';
+  app = await createApplication({
+    host: '127.0.0.1', port: 0, publicOrigin: origin,
+    sessionSecret: randomBytes(32).toString('hex'), demo: true,
+  }, true);
+  await app.listen(0, '127.0.0.1');
+  base = await app.getUrl();
+});
+
+after(async () => {
+  if (app) await app.close();
+  if (provider) await new Promise(resolve => provider.close(resolve));
+});
+
+async function signIn(name) {
+  const response = await fetch(`${base}/api/session`, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: `${name.toLowerCase()}@example.test`, password: `Invoice-${name}-2026!`,
+    }),
+  });
+  assert.equal(response.status, 200);
+  return response.headers.get('set-cookie').split(';')[0];
+}
+
+function upload(cookie, data, key = randomUUID(), { filename = 'invoice.pdf', source = origin } = {}) {
+  const body = new FormData();
+  body.append('file', new Blob([data], { type: 'application/pdf' }), filename);
+  return fetch(`${base}/api/upload-jobs`, {
+    method: 'POST', headers: { Cookie: cookie, Origin: source, 'Idempotency-Key': key }, body,
+  });
+}
+
+function view(cookie, suffix = '') {
+  return fetch(`${base}/api/upload-jobs${suffix}`, { headers: { Cookie: cookie } });
+}
+
+function brief(cookie, id) {
+  return fetch(`${base}/api/upload-jobs/${id}/brief`, { method: 'POST', headers: { Cookie: cookie, Origin: origin } });
+}
+
+test('validates bytes, rejects unsupported or oversize files, and isolates owners', async () => {
+  const alice = await signIn('Alice');
+  const bob = await signIn('Bob');
+  assert.equal((await view('')).status, 401);
+  assert.equal((await upload('', pdf)).status, 401);
+  for (const [bytes, filename, media] of [
+    [pdf, 'invoice.pdf', 'application/pdf'], [png, 'බිල්පත.png', 'image/png'], [jpeg, 'photo.jpg', 'image/jpeg'],
+  ]) {
+    const created = await upload(alice, bytes, randomUUID(), { filename });
+    assert.equal(created.status, 201);
+    const job = await created.json();
+    assert.equal(job.mediaType, media);
+    assert.equal(job.status, 'queued');
+    assert.equal(job.filename, filename);
+    assert.equal(job.byteLength, bytes.length);
+    for (const key of ['ownerId', 'content', 'idempotencyKey', 'sha256']) assert.equal(key in job, false);
+    assert.equal((await view(alice, `/${job.id}`)).status, 200);
+    assert.equal((await view(bob, `/${job.id}`)).status, 404);
+    assert.equal((await brief(bob, job.id)).status, 404);
+    assert.equal((await (await view(bob)).json()).some(item => item.id === job.id), false);
+  }
+  assert.equal((await upload(alice, Buffer.from('fake invoice'))).status, 415);
+  assert.equal((await upload(alice, png)).status, 415);
+  assert.equal((await upload(alice, Buffer.alloc(0))).status, 400);
+  assert.equal((await upload(alice, Buffer.alloc(10 * 1024 * 1024 + 2))).status, 413);
+  assert.equal((await upload(alice, pdf, 'invalid')).status, 400);
+  assert.equal((await upload(alice, pdf, randomUUID(), { source: 'http://127.0.0.1:5999' })).status, 403);
+});
+
+test('concurrent upload retries are idempotent for the same owner and payload', async () => {
+  const alice = await signIn('Alice');
+  const bob = await signIn('Bob');
+  const key = randomUUID();
+  const results = await Promise.all([upload(alice, pdf, key), upload(alice, pdf, key)]);
+  assert.deepEqual(results.map(response => response.status).sort(), [200, 201]);
+  const [first, second] = await Promise.all(results.map(response => response.json()));
+  assert.deepEqual(first, second);
+  assert.equal((await upload(alice, png, key, { filename: 'scan.png' })).status, 409);
+  assert.equal((await upload(alice, pdf, key, { filename: 'other.pdf' })).status, 409);
+  const otherOwner = await upload(bob, pdf, key);
+  assert.equal(otherOwner.status, 201);
+  assert.notEqual((await otherOwner.json()).id, first.id);
+});
+
+test('OpenUI brief generation accepts only supported layouts and sends only status', { skip: Boolean(workspace) }, async () => {
+  const alice = await signIn('Alice');
+  const uploadResult = await upload(alice, pdf, randomUUID(), { filename: 'private-name.pdf' });
+  const job = await uploadResult.json();
+  layout = 'root = JobBrief([JobState(), JobFile(), JobNext()])';
+  const generated = await brief(alice, job.id);
+  assert.equal(generated.status, 200);
+  assert.deepEqual(await generated.json(), { response: layout, source: 'model' });
+  assert.equal(sent.messages[1].content, 'Job status: queued');
+  assert.equal(JSON.stringify(sent).includes('private-name.pdf'), false);
+  layout = 'root = UnknownComponent()';
+  const fallback = await brief(alice, job.id);
+  assert.deepEqual(await fallback.json(), {
+    response: 'root = JobBrief([JobState(), JobNext(), JobFile()])', source: 'local',
+  });
+});
+
+test('only processing jobs with an elapsed deadline display a timeout', () => {
+  const time = new Date('2026-12-12T00:00:00Z');
+  const job = { status: 'processing', createdAt: time, processingDeadlineAt: time, failureReason: null };
+  assert.equal(toPublicJob(job, time).status, 'timed_out');
+  assert.equal(toPublicJob({ ...job, status: 'queued' }, time).status, 'queued');
+  assert.equal(toPublicJob({ ...job, status: 'completed' }, time).status, 'completed');
+  assert.equal(toPublicJob({ ...job, processingDeadlineAt: new Date(time.getTime() + 1) }, time).status, 'processing');
+});

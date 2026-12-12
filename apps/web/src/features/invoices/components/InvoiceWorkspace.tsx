@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { User } from '../../auth/api/session';
 import { ApiError } from '../../../shared/api/client';
-import { Brand } from '../../../shared/ui/Brand';
+import { PRODUCT_NAME } from '../../../shared/ui/Brand';
 import { getInvoice, getInvoices } from '../api/invoices';
 import type { Invoice } from '../api/invoices';
 import { formatAmount, formatDate } from '../utils/format';
@@ -9,18 +8,15 @@ import { InvoiceTable } from './InvoiceTable';
 import './invoices.css';
 
 interface InvoiceWorkspaceProps {
-  user: User;
-  onSignOut: () => Promise<void>;
   onSessionExpired: () => void;
 }
 
-export function InvoiceWorkspace({ user, onSignOut, onSessionExpired }: InvoiceWorkspaceProps) {
+export function InvoiceWorkspace({ onSessionExpired }: InvoiceWorkspaceProps) {
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Invoice | null>(null);
   const [returnFocusId, setReturnFocusId] = useState<string>();
   const [opening, setOpening] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
 
@@ -29,7 +25,7 @@ export function InvoiceWorkspace({ user, onSignOut, onSessionExpired }: InvoiceW
   }, []);
 
   useEffect(() => {
-    document.title = `${detail ? detail.number : 'Your invoices'} | Invoice Workspace`;
+    document.title = `${detail ? detail.number : 'Your invoices'} | ${PRODUCT_NAME}`;
     if (detail) detailHeading.current?.focus();
   }, [detail]);
 
@@ -63,28 +59,7 @@ export function InvoiceWorkspace({ user, onSignOut, onSessionExpired }: InvoiceW
     setError('');
   }
 
-  async function leave() {
-    setLeaving(true);
-    setError('');
-    try {
-      await onSignOut();
-    } catch {
-      setError('Unable to sign out. Try again.');
-      setLeaving(false);
-    }
-  }
-
-  return <div className="workspace">
-    <aside className="sidebar">
-      <Brand />
-      <button type="button" className="nav-item" onClick={backToInvoices} disabled={opening}>Invoices</button>
-      <section className="user" aria-label="Signed-in user">
-        <strong>{user.name}</strong>
-        <span>{user.email}</span>
-        <button type="button" onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button>
-      </section>
-    </aside>
-    <main className="content">
+  return <main className="content">
       {error && <p className="error" role="alert">{error}</p>}
       {detail ? <>
         <button type="button" className="back" onClick={backToInvoices}>← Back to invoices</button>
@@ -107,6 +82,5 @@ export function InvoiceWorkspace({ user, onSignOut, onSessionExpired }: InvoiceW
           <InvoiceTable invoices={invoices} opening={opening} returnFocusId={returnFocusId} onOpen={open} />
         </>}
       </>}
-    </main>
-  </div>;
+  </main>;
 }

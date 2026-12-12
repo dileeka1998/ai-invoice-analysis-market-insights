@@ -1,0 +1,34 @@
+import { request } from '../../../shared/api/client';
+
+export type JobStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'timed_out';
+
+export interface UploadJob {
+  id: string;
+  filename: string;
+  mediaType: 'application/pdf' | 'image/png' | 'image/jpeg';
+  byteLength: number;
+  status: JobStatus;
+  createdAt: string;
+  failureReason: string | null;
+}
+
+export interface JobBriefResponse {
+  response: string;
+  source: 'local' | 'model';
+}
+
+export function getJobs(signal?: AbortSignal) {
+  return request<UploadJob[]>('upload-jobs', { signal });
+}
+
+export function uploadInvoice(file: File, key: string) {
+  const body = new FormData();
+  body.append('file', file);
+  return request<UploadJob>('upload-jobs', {
+    method: 'POST', headers: { 'Idempotency-Key': key }, body,
+  });
+}
+
+export function requestJobBrief(id: string) {
+  return request<JobBriefResponse>(`upload-jobs/${encodeURIComponent(id)}/brief`, { method: 'POST' });
+}
