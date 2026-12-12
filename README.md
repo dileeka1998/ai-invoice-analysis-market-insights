@@ -9,6 +9,7 @@ The approved final-year development project combines a controlled invoice-extrac
 - [Dataset and compute setup](docs/DATASET_AND_COMPUTE.md): private DocILE acquisition and environment guidance.
 - [Data pilot](docs/DATA_PILOT.md): eligibility, provisional split rules, annotation coverage and research limitations.
 - The [scoring and measurement protocol](docs/EVALUATION_PROTOCOL.md) defines the planned comparison and reporting rules.
+- The [results index](docs/results/README.md) explains the metrics and links to the local and official test reports.
 
 ## Run the local application
 

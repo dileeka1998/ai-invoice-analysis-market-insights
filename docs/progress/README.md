@@ -1,6 +1,6 @@
 # Implementation progress
 
-[Project README](../../README.md)
+[Project README](../../README.md) · [Results index](../results/README.md)
 
 This index links implementation stages to their delivered code, runnable examples, tests and remaining boundaries. Each stage guide describes technical work that another developer can inspect and reproduce.
 
