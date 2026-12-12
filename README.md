@@ -10,7 +10,9 @@ The approved final-year development project combines a controlled invoice-extrac
 - [Data pilot](docs/DATA_PILOT.md): eligibility, provisional split rules, annotation coverage and research limitations.
 - The [scoring and measurement protocol](docs/EVALUATION_PROTOCOL.md) defines the planned comparison and reporting rules.
 
-Application frameworks, the final OCR configuration and deployment have not yet been selected. Separate web, API and AI boundaries will live in this single repository when their implementation starts.
+## Run the local application
+
+APP-01 includes the React workspace, NestJS API, and MySQL database. The [application foundation guide](docs/APPLICATION_FOUNDATION.md) explains how to start the local Compose stack, sign in with either fictional account, and verify invoice permissions. The Python extraction worker boundary is documented under [services/extraction](services/extraction/README.md).
 
 ## Implementation progress
 

@@ -19,5 +19,6 @@ This index links implementation stages to their delivered code, runnable example
 | EVAL-02 | Paired reserved-invoice extraction runner, DocILE scoring, and private runtime logs | [EVAL-02 Reserved DocILE extraction comparison](../RESERVED_EXTRACTION_EVALUATION.md) |
 | EVAL-03 | Paired bootstrap interval, descriptive slice comparisons, and CPU resource measurements | [EVAL-03 Paired uncertainty and CPU resource results](../PAIRED_EVALUATION_ANALYSIS.md) |
 | EVAL-04 | Error diagnostics on the frozen results and answers to the extraction research questions | [EVAL-04 Error analysis and research answers](../EXTRACTION_ERROR_ANALYSIS.md) |
+| APP-01 | React workspace, NestJS authentication and record permissions, and MySQL persistence | [APP-01 Local application foundation](../APPLICATION_FOUNDATION.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
