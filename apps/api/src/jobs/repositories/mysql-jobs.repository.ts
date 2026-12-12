@@ -40,4 +40,20 @@ export class MySqlJobsRepository extends JobsRepository {
   findForOwner(ownerId: string, id: string) {
     return this.jobs.findOneBy({ ownerId, id });
   }
+
+  async deleteForOwner(ownerId: string, id: string) {
+    return this.jobs.manager.transaction('READ COMMITTED', async manager => {
+      const [job] = await manager.query<{ lockedByWorker: number }[]>(`
+        SELECT (status = 'processing' AND (processing_deadline_at IS NULL OR processing_deadline_at > UTC_TIMESTAMP(3))) AS lockedByWorker
+        FROM upload_jobs WHERE id = ? AND owner_id = ? FOR UPDATE
+      `, [id, ownerId]);
+      if (!job) return 'missing' as const;
+      if (Number(job.lockedByWorker)) return 'processing' as const;
+      await manager.query('DELETE FROM invoice_review_revisions WHERE job_id = ?', [id]);
+      await manager.query('DELETE FROM extracted_invoices WHERE job_id = ?', [id]);
+      await manager.query('DELETE FROM extraction_predictions WHERE job_id = ?', [id]);
+      await manager.query('DELETE FROM upload_jobs WHERE id = ? AND owner_id = ?', [id, ownerId]);
+      return 'deleted' as const;
+    });
+  }
 }

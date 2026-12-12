@@ -2,15 +2,15 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError } from '../../../shared/api/client';
 import { PRODUCT_NAME } from '../../../shared/ui/Brand';
-import { getJobs, requestJobBrief, uploadInvoice } from '../api/jobs';
+import { deleteUpload, getJobs, requestJobBrief, uploadInvoice } from '../api/jobs';
 import type { JobBriefResponse, UploadJob } from '../api/jobs';
 import { formatFileSize, statusLabels } from '../utils/job-status';
 import { ExtractionResult } from './ExtractionResult';
 import { JobProgress } from './JobProgress';
+import { UploadBrief } from './UploadBrief';
 import './uploads.css';
 
 const InvoiceReviewWorkspace = lazy(() => import('../../review/components/InvoiceReviewWorkspace'));
-const JobBrief = lazy(() => import('../openui/JobBrief'));
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, onReviewChange }: {
@@ -26,12 +26,14 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [generatingId, setGeneratingId] = useState<string>();
+  const [deletingId, setDeletingId] = useState<string>();
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = jobs?.find(job => job.id === selectedId);
   const hasActiveJobs = jobs?.some(job => job.status === 'queued' || job.status === 'processing');
-  const updating = loading || busy || refreshing || generating;
+  const updating = loading || busy || refreshing || !!generatingId || !!deletingId;
 
   useEffect(() => {
     if (reviewJob) return;
@@ -85,7 +87,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || loading || busy || refreshing || generating) return;
+    if (!file || updating) return;
     if (file.value.size > MAX_UPLOAD_BYTES) {
       setError('Choose a file of 10 MiB or less.');
       return;
@@ -98,6 +100,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
       setJobs(current => [job, ...(current ?? []).filter(item => item.id !== job.id)].slice(0, 50));
       setSelectedId(job.id);
       setBrief(undefined);
+      setNotice('');
       setFile(undefined);
       form.reset();
     } catch (failure) {
@@ -120,21 +123,42 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
   }
 
   async function generateBrief(job: UploadJob) {
-    setGenerating(true);
+    select(job);
+    setGeneratingId(job.id);
     setError('');
-    setBrief(undefined);
     try {
       setBrief(await requestJobBrief(job.id));
     } catch (failure) {
       reportFailure(failure, 'Unable to show the upload brief.');
     } finally {
-      setGenerating(false);
+      setGeneratingId(undefined);
     }
   }
 
   function select(job: UploadJob) {
     setSelectedId(job.id);
     setBrief(undefined);
+    setNotice('');
+  }
+
+  async function remove(job: UploadJob) {
+    if (updating || job.status === 'processing') return;
+    if (!window.confirm(`Permanently delete “${job.filename}” and its extraction and review history?`)) return;
+    setDeletingId(job.id);
+    setError('');
+    try {
+      await deleteUpload(job.id);
+      setJobs(current => current?.filter(item => item.id !== job.id));
+      if (selectedId === job.id) {
+        setSelectedId(undefined);
+        setBrief(undefined);
+      }
+      setNotice(`Deleted ${job.filename}.`);
+    } catch (failure) {
+      reportFailure(failure, 'Unable to delete the upload. Try again.');
+    } finally {
+      setDeletingId(undefined);
+    }
   }
 
   if (reviewJob) return <Suspense fallback={<p role="status">Opening invoice review…</p>}>
@@ -159,8 +183,8 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
       {busy && <progress aria-label="Uploading invoice" />}
     </form>
     {error && <p className="error" role="alert">{error}</p>}
-    <p role="status" className="upload-status">{selected && `${selected.filename}: ${statusLabels[selected.status]}.`}</p>
-    <section className="upload-card" aria-labelledby="upload-jobs">
+    <p role="status" className="upload-status">{notice || (selected && `${selected.filename}: ${statusLabels[selected.status]}.`)}</p>
+    <section className="upload-card upload-jobs-card" aria-labelledby="upload-jobs">
       <div className="upload-section-header">
         <h2 id="upload-jobs">Upload jobs</h2>
         <button type="button" className="secondary" onClick={refresh} disabled={updating}>
@@ -172,23 +196,27 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
       {jobs && jobs.length > 0 && <ul className="upload-list">
         {jobs.map(job => <li key={job.id}>
           <button className="invoice-link" type="button" aria-pressed={selectedId === job.id}
-            disabled={generating || busy} onClick={() => select(job)}>{job.filename}</button>
+            disabled={!!generatingId || busy || !!deletingId} onClick={() => select(job)}>{job.filename}</button>
           <span className="muted">{formatFileSize(job.byteLength)}</span>
           <strong className="job-status">{statusLabels[job.status]}</strong>
           <JobProgress job={job} />
           {job.failureReason && <span className="job-failure">{job.failureReason}</span>}
+          <div className="upload-row-actions" role="group" aria-label={`Actions for ${job.filename}`}>
+            {job.status === 'completed' && <button type="button" className="primary"
+              disabled={updating} onClick={() => { select(job); onReviewChange(job); }}>Review invoice</button>}
+            <button type="button" className="secondary" disabled={updating} onClick={() => generateBrief(job)}>
+              {generatingId === job.id ? 'Preparing brief…' : 'Generate upload brief'}
+            </button>
+            {job.status !== 'processing' && <button type="button" className="secondary" disabled={updating}
+              onClick={() => remove(job)}>{deletingId === job.id ? 'Deleting…' : 'Delete upload'}</button>}
+          </div>
+          {selectedId === job.id && brief && <div className="upload-row-brief">
+            <UploadBrief job={job} brief={brief} />
+          </div>}
         </li>)}
       </ul>}
-      {selected?.status === 'completed' && <button type="button" className="primary"
-        disabled={updating} onClick={() => onReviewChange(selected)}>Review invoice</button>}
-      {selected && <button type="button" className="secondary" disabled={updating} onClick={() => generateBrief(selected)}>
-        {generating ? 'Preparing brief…' : 'Generate upload brief'}
-      </button>}
     </section>
     {selected?.status === 'completed' && <ExtractionResult key={selected.id} job={selected}
       onSessionExpired={onSessionExpired} />}
-    {selected && brief && <Suspense fallback={<p role="status">Loading upload brief…</p>}>
-      <JobBrief key={selected.id} job={selected} brief={brief} />
-    </Suspense>}
   </main>;
 }

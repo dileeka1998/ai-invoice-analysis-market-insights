@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { createLibrary, defineComponent, Renderer } from '@openuidev/react-lang';
 import { z } from 'zod/v4';
 import type { JobBriefResponse, UploadJob } from '../api/jobs';
-import { formatFileSize, nextStep, statusLabels } from '../utils/job-status';
+import { StandardBrief, UploadBriefFact } from '../components/UploadBriefFacts';
 
 const Context = createContext<UploadJob | null>(null);
 
@@ -13,18 +13,15 @@ function useJob() {
 }
 
 function State() {
-  const { status } = useJob();
-  return <div><h3>Status</h3><p>{statusLabels[status]}</p></div>;
+  return <UploadBriefFact name="Status" job={useJob()} />;
 }
 
 function FileDetails() {
-  const { filename, byteLength } = useJob();
-  return <div><h3>File</h3><p>{filename} · {formatFileSize(byteLength)}</p></div>;
+  return <UploadBriefFact name="File" job={useJob()} />;
 }
 
 function Next() {
-  const job = useJob();
-  return <div><h3>Next step</h3><p>{nextStep(job)}</p></div>;
+  return <UploadBriefFact name="Next step" job={useJob()} />;
 }
 
 const JobState = defineComponent({ name: 'JobState', description: 'Displays the recorded status.',
@@ -43,20 +40,12 @@ const library = createLibrary({ root: 'JobBrief', components: [Brief, JobState, 
 
 export default function JobBrief({ job, brief }: { job: UploadJob; brief: JobBriefResponse }) {
   const [invalid, setInvalid] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
+  if (invalid) return <StandardBrief job={job} />;
 
   return <Context.Provider value={job}>
-    <section className="job-brief" aria-label="Upload brief">
-      <h2 ref={heading} tabIndex={-1}>Upload brief</h2>
-      <p className="muted">{invalid ? 'Standard layout' : brief.source === 'model' ? 'Model-generated layout' : 'Local layout'}</p>
-      {invalid ? <div className="job-brief-content"><State /><FileDetails /><Next /></div>
-        : <Renderer response={brief.response} library={library} onError={errors => {
-          if (errors.length > 0) setInvalid(true);
-        }} />}
-    </section>
+    <p className="muted">{brief.source === 'model' ? 'Model-generated layout' : 'Local layout'}</p>
+    <Renderer response={brief.response} library={library} onError={errors => {
+      if (errors.length > 0) setInvalid(true);
+    }} />
   </Context.Provider>;
 }

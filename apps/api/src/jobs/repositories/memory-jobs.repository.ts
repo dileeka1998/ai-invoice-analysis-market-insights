@@ -26,4 +26,15 @@ export class MemoryJobsRepository extends JobsRepository {
   async findForOwner(ownerId: string, id: string) {
     return [...this.jobs.values()].find(job => job.ownerId === ownerId && job.id === id) ?? null;
   }
+
+  async deleteForOwner(ownerId: string, id: string) {
+    const entry = [...this.jobs].find(([, job]) => job.ownerId === ownerId && job.id === id);
+    if (!entry) return 'missing' as const;
+    const [key, job] = entry;
+    if (job.status === 'processing' && (!job.processingDeadlineAt || job.processingDeadlineAt.getTime() > Date.now())) {
+      return 'processing' as const;
+    }
+    this.jobs.delete(key);
+    return 'deleted' as const;
+  }
 }
