@@ -34,4 +34,4 @@ Result fields expose a zero-based `pageIndex` and a normalized `bbox` in left, t
 - The worker claims the oldest available queued job using a MySQL row lock. It has a three-minute processing deadline. If the worker exits while processing, the job becomes **Timed out** when that deadline passes.
 - The worker stores the validated extraction contract in `extraction_predictions` and the initial read-only invoice snapshot in `extracted_invoices`. Both writes and the completed status commit together. The API returns the snapshot to the job owner.
 - The upload limit is 10 MiB. Processing accepts unlocked PDFs up to 25 pages and single PNG or JPEG images of up to 25 megapixels. The worker downsizes large OCR inputs to a maximum edge of 3000 pixels. OCR uses the English Tesseract language data. [Tesseract word coordinates](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html#tsv-output)
-- This stage shows extracted values in **Uploads**. APP-04 adds the source-page preview and corrections.
+- This stage shows extracted values in **Uploads**. [APP-04](../../docs/INVOICE_REVIEW.md) adds the source-page preview and corrections.

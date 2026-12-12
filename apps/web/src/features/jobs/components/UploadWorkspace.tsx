@@ -9,10 +9,16 @@ import { ExtractionResult } from './ExtractionResult';
 import { JobProgress } from './JobProgress';
 import './uploads.css';
 
+const InvoiceReviewWorkspace = lazy(() => import('../../review/components/InvoiceReviewWorkspace'));
 const JobBrief = lazy(() => import('../openui/JobBrief'));
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => void }) {
+export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, onReviewChange }: {
+  onSessionExpired: () => void;
+  onReviewDirty: (dirty: boolean) => void;
+  reviewJob?: UploadJob;
+  onReviewChange: (job?: UploadJob) => void;
+}) {
   const [jobs, setJobs] = useState<UploadJob[]>();
   const [file, setFile] = useState<{ value: File; key: string }>();
   const [selectedId, setSelectedId] = useState<string>();
@@ -28,9 +34,10 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
   const updating = loading || busy || refreshing || generating;
 
   useEffect(() => {
+    if (reviewJob) return;
     document.title = `Uploads | ${PRODUCT_NAME}`;
     heading.current?.focus();
-  }, []);
+  }, [reviewJob]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -45,7 +52,7 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
   }, [onSessionExpired]);
 
   useEffect(() => {
-    if (!hasActiveJobs || updating) return;
+    if (!hasActiveJobs || updating || reviewJob) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
 
@@ -69,7 +76,7 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
       clearTimeout(timer);
       abort.abort();
     };
-  }, [hasActiveJobs, updating, onSessionExpired]);
+  }, [hasActiveJobs, updating, reviewJob, onSessionExpired]);
 
   function reportFailure(failure: unknown, fallback: string) {
     if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
@@ -130,6 +137,11 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
     setBrief(undefined);
   }
 
+  if (reviewJob) return <Suspense fallback={<p role="status">Opening invoice review…</p>}>
+    <InvoiceReviewWorkspace key={reviewJob.id} job={reviewJob} onSessionExpired={onSessionExpired}
+      onClose={() => onReviewChange()} onDirtyChange={onReviewDirty} />
+  </Suspense>;
+
   return <main className="content upload-workspace">
     <h1 ref={heading} tabIndex={-1}>Uploads</h1>
     <form className="upload-card" onSubmit={submit} aria-busy={busy}>
@@ -167,6 +179,8 @@ export function UploadWorkspace({ onSessionExpired }: { onSessionExpired: () => 
           {job.failureReason && <span className="job-failure">{job.failureReason}</span>}
         </li>)}
       </ul>}
+      {selected?.status === 'completed' && <button type="button" className="primary"
+        disabled={updating} onClick={() => onReviewChange(selected)}>Review invoice</button>}
       {selected && <button type="button" className="secondary" disabled={updating} onClick={() => generateBrief(selected)}>
         {generating ? 'Preparing brief…' : 'Generate upload brief'}
       </button>}
