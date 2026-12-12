@@ -171,6 +171,16 @@ def train(steps: int, minutes: int, threads: int) -> tuple[Path, dict]:
     return run_dir, summary
 
 
+def verified_checkpoint(run_dir: Path) -> tuple[Path, dict]:
+    training = json.loads((run_dir / 'training.json').read_bytes())
+    checkpoint = run_dir / 'invoice-model.safetensors'
+    if sha256_file(checkpoint) != training['checkpoint_sha256'] or verify_archive() != training['archive_sha256']:
+        raise ValueError('Checkpoint or archive differs from the recorded training input.')
+    if tuple(training['field_types']) != FIELD_TYPES or training['configuration_id'] != CONFIGURATION:
+        raise ValueError('Checkpoint configuration or field order differs from the invoice model.')
+    return checkpoint, training
+
+
 def predict(run_dir: Path, documents: int, threads: int) -> dict:
     import torch
 
@@ -179,12 +189,7 @@ def predict(run_dir: Path, documents: int, threads: int) -> dict:
     output = run_dir / 'predictions'
     if output.exists():
         raise ValueError('This run already has tuning predictions.')
-    training = json.loads((run_dir / 'training.json').read_bytes())
-    checkpoint = run_dir / 'invoice-model.safetensors'
-    if sha256_file(checkpoint) != training['checkpoint_sha256'] or verify_archive() != training['archive_sha256']:
-        raise ValueError('Checkpoint or archive differs from the recorded training input.')
-    if tuple(training['field_types']) != FIELD_TYPES or training['configuration_id'] != CONFIGURATION:
-        raise ValueError('Checkpoint configuration or field order differs from the invoice model.')
+    checkpoint, training = verified_checkpoint(run_dir)
 
     torch.set_num_threads(threads)
     tokenizer, processor = processors()
