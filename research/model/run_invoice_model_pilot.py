@@ -14,9 +14,9 @@ from contracts.validate import validate_extraction
 from research.data.invoice_labels import HEADER_LABELS, LINE_ITEM_LABELS
 from research.data.prepare_docile_pilot import ROOT, write_json
 from research.data.shared_ocr import PREPARATION, fitting_pilot_ids, load_ocr
-from research.model.layoutlmv3_inputs import MAX_TOKENS, MODEL_DIR, MODEL_ID, REVISION, pdf_page_image
+from research.model.layoutlmv3_inputs import MODEL_DIR, MODEL_ID, REVISION, encode_text_page, pdf_page_image
 from research.model.layoutlmv3_output import assemble_predictions, decode_page, model_record
-from research.model.layoutlmv3_targets import FIELD_TYPES, OUTSIDE, first_subword_positions, token_targets, word_targets
+from research.model.layoutlmv3_targets import FIELD_TYPES, OUTSIDE, token_targets, word_targets
 
 CONFIGURATION = 'model01-invoice-bio-v1'
 SEED = 20261130
@@ -30,11 +30,8 @@ def select_page(preparation: Path, tokenizer):
         if len(ocr.pages) != 1 or not ocr.pages[0]:
             continue
         words = ocr.pages[0]
-        encoding = tokenizer(
-            [word.text for word in words], boxes=[word.layoutlm_box for word in words],
-            truncation=False, return_tensors='pt', verbose=False,
-        )
-        if encoding.input_ids.size(1) > MAX_TOKENS:
+        encoding = encode_text_page(tokenizer, words)
+        if encoding is None:
             continue
         annotation = json.loads((pilot / 'annotations' / f'{doc}.json').read_bytes())
         if annotation['metadata']['page_count'] != 1:
@@ -45,11 +42,6 @@ def select_page(preparation: Path, tokenizer):
         if not (any(matched[kind] for kind in HEADER_LABELS) and any(matched[kind] for kind in LINE_ITEM_LABELS)):
             continue
 
-        word_ids = encoding.word_ids()
-        first_subword_positions(word_ids, len(words))
-        for word_index, box in zip(word_ids, encoding.bbox[0].tolist()):
-            if word_index is not None and box != words[word_index].layoutlm_box:
-                raise ValueError('Tokenizer changed the aligned OCR positions.')
         return doc, ocr, encoding, targets
 
     raise ValueError('No complete fitting page with aligned header and line-item targets fits the token budget.')

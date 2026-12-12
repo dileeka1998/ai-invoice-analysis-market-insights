@@ -22,7 +22,7 @@ RULES_REVISION = 'base02-invoice-rules-v1'
 ARCHIVE = DOCILE / 'annotated-trainval.zip'
 
 
-def tuning_ids(preparation: Path, archive: ZipFile) -> list[str]:
+def development_ids(preparation: Path, archive: ZipFile) -> tuple[list[str], list[str]]:
     ids = {
         split: read_ids((preparation / 'manifests' / f'{MANIFESTS[split]}.json').read_bytes(), split)
         for split in ('released', 'reserved', 'eligible', 'fitting', 'tuning', 'pilot')
@@ -36,7 +36,11 @@ def tuning_ids(preparation: Path, archive: ZipFile) -> list[str]:
         or ids['fitting'] & ids['tuning'] or not ids['pilot'] <= ids['fitting']
     ):
         raise ValueError('Tuning must contain only eligible released training IDs outside fitting and the pilot.')
-    return sorted(ids['tuning'])
+    return sorted(ids['fitting']), sorted(ids['tuning'])
+
+
+def tuning_ids(preparation: Path, archive: ZipFile) -> list[str]:
+    return development_ids(preparation, archive)[1]
 
 
 def extract_document(document_id: str, run_id: str, pdf, ocr_payload: bytes) -> dict:
