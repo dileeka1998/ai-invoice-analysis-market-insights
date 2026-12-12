@@ -6,10 +6,22 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from services.extraction.image_table_recovery import _contrast_image, recover_image_table
+from research.data.invoice_labels import AMOUNT, DESCRIPTION, PRICE, QUANTITY
+from research.data.shared_ocr import SharedOCR, Word
+from services.extraction.image_table_recovery import _contrast_image, _printed_table_total, recover_image_table
 
 
 class ImageTableRecoveryTests(unittest.TestCase):
+    def test_reads_offset_footer_total_only_when_it_matches_the_rows(self):
+        rows = [{'fields': [{'label': AMOUNT, 'value': '125', 'source': {'bbox': [.8, .58, .85, .60]}}]},
+                {'fields': [{'label': AMOUNT, 'value': '75', 'source': {'bbox': [.8, .63, .85, .65]}}]}]
+        label = Word('Total', (.68, .72, .74, .73))
+        amount = Word('200', (.82, .713, .87, .726))
+        result = _printed_table_total((label, amount), rows)
+        self.assertEqual(result['value'], '200')
+        self.assertEqual(result['source']['bbox'], list(amount.bbox))
+        self.assertIsNone(_printed_table_total((label, Word('20', amount.bbox)), rows))
+
     def test_contrast_normalization_preserves_coordinates_for_both_polarities(self):
         with Image.new('L', (180, 120), 155) as image, BytesIO() as buffer:
             draw = ImageDraw.Draw(image)
@@ -44,3 +56,40 @@ class ImageTableRecoveryTests(unittest.TestCase):
         self.assertIs(recover_image_table(SimpleNamespace(media_type='image/png'), rows, monotonic() + 20), rows)
         empty = []
         self.assertIs(recover_image_table(SimpleNamespace(media_type='application/pdf'), empty, monotonic() + 20), empty)
+
+    def test_recovers_quantities_and_row_boundaries_on_a_partially_read_grid(self):
+        def word(text, x, y):
+            return Word(text, (x, y, x + .04, y + .012))
+
+        def field(label, value, x, y):
+            return {'id': f'{label}-{y}', 'label': label, 'value': value,
+                    'source': {'pageIndex': 0, 'bbox': [x, y, x + .04, y + .012]}}
+
+        ys = [.30, .37, .44]
+        header = tuple(word(label, x, .25) for label, x in
+                       [('Description', .25), ('Qty', .46), ('Price', .60), ('Total', .80)])
+        ocr = SharedOCR((header,), 'test')
+        augmented = (word('ID', .08, .25), *(word(str(i + 1), .08, y) for i, y in enumerate(ys)))
+        existing = [{'id': i, 'fields': [field(PRICE, '20', .60, y), field(AMOUNT, str(quantity * 20), .80, y)]}
+                    for i, (y, quantity) in enumerate(zip(ys, (2, 4, 3)))]
+        crops = {DESCRIPTION: tuple(word('Part', .25, y) for y in ys),
+                 QUANTITY: tuple(word(str(qty), .46, y) for qty, y in zip((2, 4, 3), ys))}
+
+        def pages(*_):
+            with Image.new('RGB', (20, 20)) as image, BytesIO() as buffer:
+                image.save(buffer, 'PNG')
+                yield buffer.getvalue(), 20, 20
+
+        with (patch('services.extraction.image_table_recovery.page_images', pages),
+              patch('services.extraction.image_table_recovery.ocr_tsv', return_value=b''),
+              patch('services.extraction.image_table_recovery.words_from_tsv', return_value=augmented),
+              patch('services.extraction.numbered_tables.page_images', pages),
+              patch('services.extraction.numbered_tables._crop_words',
+                    side_effect=lambda _image, column, *_args: crops[column.label])):
+            job = SimpleNamespace(media_type='image/jpeg', content=b'')
+            result = recover_image_table(job, existing, monotonic() + 20, ocr=ocr)
+            self.assertEqual([next(field['value'] for field in row['fields'] if field['label'] == QUANTITY)
+                              for row in result], ['2', '4', '3'])
+            self.assertIs(result[0]['fields'][-1], existing[0]['fields'][-1])
+            existing[1]['fields'][1]['value'] = '81'
+            self.assertIs(recover_image_table(job, existing, monotonic() + 20, ocr=ocr), existing)

@@ -15,6 +15,7 @@ export interface ExtractedLineItem {
 
 export interface ExtractedInvoice {
   jobId: string;
+  pipeline?: 'ocr-rules' | 'layoutlmv3';
   pageCount: number;
   headerFields: ExtractedField[];
   lineItems: ExtractedLineItem[];

@@ -29,6 +29,7 @@ export interface ExtractedLineItem {
 
 export interface ExtractedInvoice {
   jobId: string;
+  pipeline?: 'ocr-rules' | 'layoutlmv3';
   pageCount: number;
   headerFields: ExtractedField[];
   lineItems: ExtractedLineItem[];
@@ -45,6 +46,10 @@ export interface JobBriefResponse {
 
 export function getJobs(signal?: AbortSignal) {
   return request<UploadJob[]>('upload-jobs', { signal });
+}
+
+export function deleteUpload(id: string) {
+  return request<void>(`upload-jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export function uploadInvoice(file: File, key: string) {

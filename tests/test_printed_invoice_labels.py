@@ -10,6 +10,48 @@ def line(index, y, *cells):
 
 
 class PrintedInvoiceLabelsTests(unittest.TestCase):
+    def test_keeps_a_terms_section_with_source_and_stops_before_the_next_field(self):
+        page = (line(0, .59, ('TERMS AND CONDITIONS', .10, .31))
+                + line(1, .61, ('Please pay', .10, .23))
+                + line(5, .61, ('within 30 days.', .25, .38))
+                + line(2, .63, ('Late payments incur interest.', .10, .42))
+                + line(3, .66, ('Reference:', .10, .18), ('EX-41', .20, .27)))
+        ocr = SharedOCR((tuple(page),), 'b' * 64)
+        job = SimpleNamespace(id='terms-demo', sha256='a' * 64, media_type='image/jpeg')
+        result = initial_record(extract(job, 0, 'test', ocr=ocr), ocr)
+        fields = {field['label']: field for field in result['headerFields']}
+        self.assertEqual(fields['terms_and_conditions']['value'],
+                         'Please pay within 30 days.\nLate payments incur interest.')
+        self.assertEqual(fields['terms_and_conditions']['source'], {'pageIndex': 0, 'bbox': [.10, .61, .42, .646]})
+        self.assertEqual(fields['printed_reference']['value'], 'EX-41')
+
+    def test_recovers_bilingual_rows_and_separates_header_columns(self):
+        page = (
+            line(0, .05, ('Example Ltd.', .55, .69), ('Tel. 555 0100', .80, .91))
+            + line(1, .30, ('#', .05, .06), ('ITEM', .12, .17), ('DESCRIPTION', .30, .43),
+                   ('QTÉ/QTY', .55, .63), ('PRIX/PRICE', .66, .76), ('U/M', .79, .83), ('EXTENSION', .86, .96))
+            + line(2, .33, ('10', .05, .07), ('104', .12, .17), ('Example', .20, .27), ('kit', .29, .32),
+                   ('6', .58, .59), ('$47.23', .73, .77), ('KT', .80, .82), ('$283.38', .92, .98))
+            + line(3, .35, ('6kits/case', .20, .27))
+            + line(4, .37, ('Courrier / Carrier:', .03, .14), ('Packing Slip:', .63, .84), ('AB-123', .85, .93))
+            + line(5, .52, ('Contact: Example', .03, .22), ('Total:', .84, .88), ('$320.22', .92, .98))
+        )
+        ocr = SharedOCR((tuple(page),), 'b' * 64)
+        job = SimpleNamespace(id='bilingual-demo', sha256='a' * 64, media_type='image/jpeg')
+        raw = extract(job, 0, 'test', ocr=ocr)
+        self.assertEqual(raw['predictions']['line_items'], [])
+        result = initial_record(raw, ocr)
+        self.assertEqual(result['pipeline'], 'ocr-rules')
+        self.assertEqual(len(result['lineItems']), 1)
+        fields = {field['printedLabel']: field.get('printedValue', field['value']) for field in result['lineItems'][0]['fields']}
+        self.assertEqual(fields, {'DESCRIPTION': 'Example kit 6kits/case', 'QTÉ/QTY': '6',
+                                  'PRIX/PRICE': '$47.23', 'EXTENSION': '$283.38'})
+        headers = {field['label']: field for field in result['headerFields']}
+        self.assertEqual(headers['vendor_name']['value'], 'Example Ltd.')
+        self.assertEqual(headers['amount_total_gross']['printedValue'], '$320.22')
+        self.assertEqual(headers['printed_packing_slip']['value'], 'AB-123')
+        self.assertNotIn('printed_courrier_carrier', headers)
+
     def test_keeps_ocr_labels_without_changing_prediction_ids_values_or_coordinates(self):
         page = (
             line(0, .05, ('Paper Ltd', .1, .2))

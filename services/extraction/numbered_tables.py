@@ -20,7 +20,7 @@ from .ocr import ExtractionDeadline, InvalidDocument, ocr_tsv, page_images, word
 
 
 REFERENCE = 'line_item_reference'
-REFERENCE_HEADER = re.compile(r'(?:#|no\.?|item (?:no\.?|#))', re.I)
+REFERENCE_HEADER = re.compile(r'(?:#|id|no\.?|item (?:no\.?|#))', re.I)
 REFERENCE_VALUE = re.compile(r'\d{1,12}[.)]?')
 TABLE_FIELDS = {DESCRIPTION, PRICE, QUANTITY, AMOUNT}
 
@@ -110,7 +110,9 @@ def _field(row_id: int, column: Column, words: list[Word]) -> dict | None:
     return field
 
 
-def numbered_table_rows(job, ocr: SharedOCR, existing: list[dict], deadline: float) -> list[dict] | None:
+def numbered_table_rows(
+    job, ocr: SharedOCR, existing: list[dict], deadline: float, *, reuse_amounts: bool = False,
+) -> list[dict] | None:
     if len(ocr.pages) != 1:
         return None
 
@@ -144,26 +146,37 @@ def numbered_table_rows(job, ocr: SharedOCR, existing: list[dict], deadline: flo
     if any(not starts[0] <= field['source']['bbox'][1] < bottom for row in existing for field in row['fields']):
         return None
 
+    reuse = {PRICE, AMOUNT} if reuse_amounts else set()
+    existing_amounts = [field for row in existing for field in row['fields'] if field['label'] in reuse]
+    crop_columns = [column for column in columns[1:] if column.label not in reuse]
+
     try:
         local_deadline = min(deadline - 1, monotonic() + 12)
         with closing(page_images(job.content, job.media_type)) as images:
             png, _, _ = next(images)
         with Image.open(BytesIO(png)) as image:
-            crops = [_crop_words(image, column, starts[0], bottom, local_deadline) for column in columns[1:]]
+            crops = [_crop_words(image, column, starts[0], bottom, local_deadline) for column in crop_columns]
     except (ExtractionDeadline, InvalidDocument, CalledProcessError, OSError):
         return None
 
     result = []
     for index, (start, stop) in enumerate(pairwise([*starts, bottom])):
         row_fields = [_field(index, columns[0], [anchors[index]])]
-        for column, words in zip(columns[1:], crops):
+        for column, words in zip(crop_columns, crops):
             cell = [word for word in words if start <= (word.bbox[1] + word.bbox[3]) / 2 < stop]
             row_fields.append(_field(index, column, cell))
+        for label in reuse:
+            matching = [field for field in existing_amounts if field['label'] == label and field['source']['pageIndex'] == 0
+                        and start <= field['source']['bbox'][1] < stop]
+            if len(matching) != 1:
+                return None
+            row_fields.append(matching[0])
         if any(field is None for field in row_fields):
             return None
         values = {field['label']: field['value'] for field in row_fields}
         quantity = Decimal(values[QUANTITY].replace('−', '-').replace(',', '.').replace(' ', ''))
         if abs(quantity * _number(values[PRICE]) - _number(values[AMOUNT])) > Decimal('0.01'):
             return None
-        result.append({'id': index, 'fields': row_fields})
+        ordered = {field['label']: field for field in row_fields}
+        result.append({'id': index, 'fields': [ordered[column.label] for column in columns]})
     return result

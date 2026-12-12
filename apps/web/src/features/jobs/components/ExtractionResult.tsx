@@ -43,6 +43,8 @@ export function ExtractionResult({ job, onSessionExpired }: {
     </>}
     {!result && !error && <p role="status">Loading invoice fields…</p>}
     {result && <>
+      {result.pipeline && <p className="muted">{result.pipeline === 'layoutlmv3'
+        ? 'Tesseract OCR + LayoutLMv3 (experimental)' : 'Tesseract OCR + rules'}</p>}
       <h3>Invoice fields</h3>
       {result.headerFields.length ? <FieldList fields={result.headerFields} /> : <p>No header fields detected.</p>}
       <h3>Line items</h3>

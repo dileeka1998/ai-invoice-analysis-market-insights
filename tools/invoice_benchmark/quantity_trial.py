@@ -66,7 +66,7 @@ def collect_ocr(args):
         app = initial_record(raw, ocr)
         if rows := numbered_table_rows(job, ocr, app['lineItems'], job_deadline):
             app['lineItems'] = rows
-        app['lineItems'] = recover_image_table(job, app['lineItems'], job_deadline)
+        app['lineItems'] = recover_image_table(job, app['lineItems'], job_deadline, ocr=ocr)
         app['lineItems'] = recover_pdf_text_rows(job, app, job_deadline)
         cases[case_id] = {'input_sha256': job.sha256, 'ocr': asdict(ocr), 'app_rows': app['lineItems'],
                           'seconds': round(monotonic() - started, 3)}

@@ -47,11 +47,23 @@ services:
     build:
       context: .
       dockerfile: services/extraction/Dockerfile
+      target: ${EXTRACTION_PIPELINE:-ocr-rules}
     environment:
+      EXTRACTION_PIPELINE: ${EXTRACTION_PIPELINE:-ocr-rules}
+      LAYOUTLMV3_CHECKPOINT: ${LAYOUTLMV3_CHECKPOINT:-}
       DB_HOST: mysql
       DB_USER: invoice_app
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: invoice_workspace
+    volumes:
+      - type: bind
+        source: ${LAYOUTLMV3_MODEL_CACHE:-./.local-models}
+        target: /app/.local-models
+        read_only: true
+      - type: bind
+        source: ${LAYOUTLMV3_CHECKPOINT_DIR:-./.local-runs/model02}
+        target: /opt/invoice-checkpoints
+        read_only: true
     networks: [database]
     depends_on:
       api:

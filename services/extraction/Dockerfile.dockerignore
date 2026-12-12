@@ -12,8 +12,13 @@
 !research/data/audit_docile_splits.py
 !research/data/invoice_labels.py
 !research/data/prepare_docile_pilot.py
+!research/data/run_layoutlmv3_pilot.py
 !research/data/shared_ocr.py
+!research/model/
+!research/model/layoutlmv3_*.py
+!research/model/train_invoice_model.py
 !services/
 !services/extraction/
 !services/extraction/*.py
 !services/extraction/requirements.txt
+!services/extraction/requirements-layoutlmv3.txt
