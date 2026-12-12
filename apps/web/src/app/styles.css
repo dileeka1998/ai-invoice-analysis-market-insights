@@ -1,0 +1,30 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #172632;
+  background: #f6f5f0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --ink: #121f2a;
+  --muted: #4f6168;
+  --accent: #00634d;
+  --line: #d9e0da;
+  --paper: #fff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled, button[aria-disabled="true"] { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid #188978; outline-offset: 3px; }
+h1, h2, p { margin-top: 0; }
+h1 { letter-spacing: -.06em; font-size: clamp(2.65rem, 6vw, 4.8rem); line-height: .98; margin-bottom: 2.25rem; }
+h2 { font-size: 2.35rem; letter-spacing: -.055em; margin-bottom: 1rem; }
+.brand { display: inline-flex; align-items: center; gap: .75rem; font-weight: 700; letter-spacing: -.02em; }
+.brand-mark { display: inline-block; width: 1.1rem; height: 1.35rem; border: 2px solid #35bb95; border-radius: .17rem; position: relative; }
+.brand-mark::after { content: ""; position: absolute; inset: .31rem .17rem .28rem; border-block: 2px solid #35bb95; }
+.primary { background: var(--accent); color: #fff; border: 0; border-radius: .55rem; padding: .8rem 1.1rem; font-weight: 650; }
+.primary:hover { background: #004b3a; }
+.error { color: #902811; background: #fff2eb; padding: .75rem 1rem; border-radius: .45rem; }
+.gate { margin: 12vh auto; max-width: 28rem; padding: 2rem; }
+.gate p { margin-block: 1.25rem; }
