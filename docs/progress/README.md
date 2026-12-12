@@ -22,5 +22,6 @@ This index links implementation stages to their delivered code, runnable example
 | APP-01 | React workspace, NestJS authentication and record permissions, and MySQL persistence | [APP-01 Local application foundation](../APPLICATION_FOUNDATION.md) |
 | APP-02 | Invoice uploads, owner-scoped jobs, and an OpenUI job brief | [APP-02 Invoice uploads and processing jobs](../INVOICE_UPLOAD_JOBS.md) |
 | APP-03 | CPU OCR worker, persistent extracted fields and line items, and source coordinates | [APP-03 Invoice extraction worker](../../services/extraction/README.md) |
+| APP-04 | Side-by-side source review, field and row corrections, and revision history | [APP-04 Source-side invoice review](../INVOICE_REVIEW.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.

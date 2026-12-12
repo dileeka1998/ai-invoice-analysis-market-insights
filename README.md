@@ -18,6 +18,8 @@ APP-02 adds the [invoice upload and job workflow](docs/INVOICE_UPLOAD_JOBS.md), 
 
 APP-03 adds [local OCR extraction and persistent invoice records](services/extraction/README.md), with source page numbers and a read-only result in Uploads.
 
+APP-04 adds [source-side invoice review and corrections](docs/INVOICE_REVIEW.md), including page highlights and correction history.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.
