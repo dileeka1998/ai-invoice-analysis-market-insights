@@ -1,0 +1,34 @@
+import { DynamicModule, Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { DatabaseConfig } from '../config';
+import { invoiceEntity } from '../invoices/entities/invoice.entity';
+import { userEntity } from '../users/entities/user.entity';
+import { InitialWorkspace1765584000000 } from './migrations/initial-workspace.migration';
+import { DemoSeeder } from './seeds/demo.seeder';
+
+@Module({})
+export class DatabaseModule {
+  static register(config: DatabaseConfig, demo: boolean): DynamicModule {
+    return {
+      module: DatabaseModule,
+      imports: [TypeOrmModule.forRoot({
+        type: 'mysql',
+        host: config.host,
+        port: config.port,
+        username: config.username,
+        password: config.password,
+        database: config.database,
+        extra: { allowPublicKeyRetrieval: config.allowPublicKeyRetrieval },
+        charset: 'utf8mb4',
+        entities: [userEntity, invoiceEntity],
+        migrations: [InitialWorkspace1765584000000],
+        migrationsRun: true,
+        migrationsTransactionMode: 'none',
+        synchronize: false,
+        retryAttempts: 3,
+        retryDelay: 1000,
+      })],
+      providers: demo ? [DemoSeeder] : [],
+    };
+  }
+}
