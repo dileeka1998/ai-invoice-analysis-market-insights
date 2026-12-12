@@ -6,10 +6,10 @@ The sign-in page and browser title use the **ai-invoice-analysis-market-insights
 
 ## Upload and job behavior
 
-- Upload one PDF, scanned PNG, or phone-photo JPEG at a time, up to 10 MiB. The API checks the file signature and matching extension and treats the multipart MIME type as advisory. This is an intake check. The extraction worker will decode the stored document in APP-03. The private file data stays in MySQL with its job and owner. The public API returns the job status and metadata. [NestJS file uploads](https://docs.nestjs.com/techniques/file-upload) · [OWASP upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+- Upload one PDF, scanned PNG, or phone-photo JPEG at a time, up to 10 MiB. The API checks the file signature and matching extension and treats the multipart MIME type as advisory. This is an intake check. The [APP-03 extraction worker](../services/extraction/README.md) decodes the stored document. The private file data stays in MySQL with its job and owner. The public API returns the job status and metadata. [NestJS file uploads](https://docs.nestjs.com/techniques/file-upload) · [OWASP upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
 - The API scopes job queries to the signed-in user. A foreign job ID produces the same 404 response as a missing job. Uploads and brief requests use the existing session and origin guards.
 - Upload requests carry a UUID in `Idempotency-Key`. The database enforces uniqueness per user, and a retry with the same filename and bytes returns the existing job. Reusing that key with different content or a different filename returns HTTP 409. The form retains the key when retrying the selected file.
-- APP-02 inserts jobs as **Queued**. Each job has a progress bar for the stored, processing, and completed stages. A queued job shows that the file is stored and waiting for extraction. The bar reports stages, so its fill represents milestones. A processing deadline affects only jobs that have entered processing. A queued job remains queued until a worker can claim it in APP-03.
+- APP-02 inserts jobs as **Queued**. Each job has a progress bar for the stored, processing, and completed stages. A queued job shows that the file is stored and waiting for extraction. The bar reports stages, so its fill represents milestones. A processing deadline affects only jobs that have entered processing. A queued job stays queued until the worker claims it.
 
 ## OpenUI upload brief
 
@@ -36,7 +36,7 @@ docker compose up --build --detach --wait
 Open [the local workspace](http://127.0.0.1:8080) and sign in using the two fictional users in the [APP-01 guide](APPLICATION_FOUNDATION.md).
 
 1. Check that the sign-in screen shows the new project name.
-2. As Alice, choose **Uploads** and upload a PDF, PNG, or JPEG. Confirm the job is **Queued** and survives a page refresh.
+2. As Alice, choose **Uploads** and upload a PDF, PNG, or JPEG. Confirm the job appears in the list and survives a page refresh. With the APP-03 worker running, it may leave **Queued** quickly.
 3. Select the job and generate its brief. Confirm the status, file details, and next step agree with the job list.
 4. Try an unsupported file with a `.pdf` extension. Confirm that the API rejects its contents and that the list does not gain a job.
 5. Sign in as Bob. Alice's upload should be absent. An authenticated request to Alice's job URL should return 404.

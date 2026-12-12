@@ -16,6 +16,8 @@ APP-01 includes the React workspace, NestJS API, and MySQL database. The [applic
 
 APP-02 adds the [invoice upload and job workflow](docs/INVOICE_UPLOAD_JOBS.md), including a read-only OpenUI brief for queued uploads.
 
+APP-03 adds [local OCR extraction and persistent invoice records](services/extraction/README.md), with source page numbers and a read-only result in Uploads.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.
