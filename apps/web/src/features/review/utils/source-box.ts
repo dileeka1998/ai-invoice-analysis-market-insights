@@ -18,13 +18,14 @@ export function characterRange(characters: SourceCharacter[], anchor: number, en
 }
 
 export function characterAt(characters: SourceCharacter[], x: number, y: number) {
-  let index = 0;
+  let index: number | undefined;
   let closest = Infinity;
   characters.forEach(({ bbox: [left, top, right, bottom] }, position) => {
     const dx = Math.max(left - x, x - right, 0);
     const dy = Math.max(top - y, y - bottom, 0);
     const distance = dx ** 2 + 4 * dy ** 2;
-    if (distance < closest) {
+    if (dx <= Math.max(.008, (right - left) * 1.5) && dy <= Math.max(.003, (bottom - top) * .6)
+        && distance < closest) {
       index = position;
       closest = distance;
     }

@@ -75,6 +75,8 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
   const regionKey = region?.join(',') ?? '';
   const textKey = marking?.mode === 'text' ? `${job.id}:${page}:${regionKey}` : undefined;
   const [text, setText] = useState<{ key: string; characters: SourceCharacter[] }>();
+  const [missedText, setMissedText] = useState(false);
+  useEffect(() => { setMissedText(false); }, [marking?.field.id, marking?.mode, page]);
   const textCache = useRef(new Map<string, SourceCharacter[]>());
   useEffect(() => {
     if (!textKey) return;
@@ -102,7 +104,7 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
   }, [job.id, page, regionKey, textKey]);
 
   const characters = text?.key === textKey ? text?.characters : undefined;
-  const textCandidate = marking && characters?.length
+  const textCandidate = marking && !missedText && characters?.length
     ? (marking.candidate?.regions ? marking.candidate : matchingCharacterRange(characters, marking.field.value, page - 1))
     : undefined;
   const areaCandidate = marking?.candidate ?? (fieldSource?.pageIndex === page - 1 ? fieldSource : undefined);
@@ -116,7 +118,8 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
       onApply={bbox => marking.onApply({ pageIndex: page - 1, bbox })} />;
   } else if (characters?.length) {
     highlight = <TextMarkOverlay key={textKey} characters={characters} candidate={textCandidate} pageIndex={page - 1}
-      onChange={marking.onChange} onApply={marking.onApply} />;
+      onChange={mark => { setMissedText(false); marking.onChange(mark); }} onApply={marking.onApply}
+      onMiss={() => setMissedText(true)} />;
   }
 
   return <section className="review-source" aria-labelledby="review-source-heading" onKeyDown={event => {
@@ -146,6 +149,7 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
         <p id="source-mark-hint" role="status">
           {marking.mode === 'area' ? 'Drag around the value, or use arrow keys to move the box and Shift + arrows to resize.'
             : characters === undefined ? 'Reading text on this page…'
+            : missedText ? 'No readable text at that spot. Try a nearby character or choose Area.'
             : characters.length ? 'Drag across the text to select it, or use Shift + Left or Right to extend a selection.'
             : 'No selectable text found here. Choose Area to mark it by hand.'}
         </p>

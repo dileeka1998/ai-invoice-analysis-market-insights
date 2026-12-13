@@ -2,11 +2,8 @@
 from contextlib import closing
 from decimal import Decimal
 from hashlib import sha256
-from io import BytesIO
 from subprocess import CalledProcessError
 from time import monotonic
-
-from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 from research.baseline.header_rules import AMOUNT_VALUE
 from research.baseline.line_item_rules import find_table, vertical_centre, visual_rows
@@ -15,19 +12,7 @@ from research.data.shared_ocr import SharedOCR, Word
 
 from .numbered_tables import REFERENCE_HEADER, REFERENCE_VALUE, TABLE_FIELDS, _number, numbered_table_rows
 from .ocr import ExtractionDeadline, InvalidDocument, ocr_tsv, page_images, words_from_tsv
-
-
-def _contrast_image(png: bytes) -> bytes:
-    with Image.open(BytesIO(png)) as image:
-        gray = image.convert('L')
-    # Estimate local shading at lower resolution so both light and dark text can stand out.
-    reduced = gray.resize((max(1, gray.width // 5), max(1, gray.height // 5)))
-    background = reduced.filter(ImageFilter.MedianFilter(15)).resize(gray.size, Image.Resampling.BILINEAR)
-    difference = ImageChops.difference(gray, background)
-    normalized = ImageOps.invert(difference.point(lambda value: min(255, max(0, value - 14) * 4)))
-    with BytesIO() as buffer:
-        normalized.save(buffer, format='PNG')
-        return buffer.getvalue()
+from .ocr_preprocessing import normalize_shading
 
 
 def _augment_references(ocr: SharedOCR, contrasted: tuple[Word, ...], existing: list[dict]) -> SharedOCR | None:
@@ -74,7 +59,7 @@ def recover_image_table(job, existing: list[dict], deadline: float, *, ocr: Shar
     try:
         with closing(page_images(job.content, job.media_type)) as images:
             png, width, height = next(images)
-        normalized = _contrast_image(png)
+        normalized = normalize_shading(png)
         tsv = ocr_tsv(normalized, local_deadline)
         words = words_from_tsv(tsv, width, height)
         located = _augment_references(ocr, words, existing) if existing and ocr is not None else SharedOCR(
@@ -127,7 +112,7 @@ def recover_image_grand_total(job, record: dict, deadline: float) -> None:
     try:
         with closing(page_images(job.content, job.media_type)) as images:
             png, width, height = next(images)
-        words = words_from_tsv(ocr_tsv(_contrast_image(png), local_deadline), width, height)
+        words = words_from_tsv(ocr_tsv(normalize_shading(png), local_deadline), width, height)
     except (ExtractionDeadline, InvalidDocument, CalledProcessError, OSError):
         return
     if total := _printed_table_total(words, record['lineItems']):

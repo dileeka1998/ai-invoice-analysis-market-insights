@@ -3,12 +3,13 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import type { SourceCharacter, SourceMark } from '../api/review';
 import { characterAt, characterRange, sourceBoxStyle } from '../utils/source-box';
 
-export function TextMarkOverlay({ characters, candidate, pageIndex, onChange, onApply }: {
+export function TextMarkOverlay({ characters, candidate, pageIndex, onChange, onApply, onMiss }: {
   characters: SourceCharacter[];
   candidate?: SourceMark;
   pageIndex: number;
   onChange: (mark: SourceMark) => void;
   onApply: (mark: SourceMark) => void;
+  onMiss: () => void;
 }) {
   const overlay = useRef<HTMLDivElement>(null);
   const range = useRef<{ anchor: number; end: number }>({ anchor: 0, end: 0 });
@@ -42,14 +43,23 @@ export function TextMarkOverlay({ characters, candidate, pageIndex, onChange, on
       if (!event.isPrimary || event.button !== 0) return;
       event.preventDefault();
       event.currentTarget.focus({ preventScroll: true });
+      const index = indexAt(event);
+      if (index === undefined) {
+        onMiss();
+        return;
+      }
       event.currentTarget.setPointerCapture(event.pointerId);
       pointer.current = event.pointerId;
-      const index = indexAt(event);
       select(index, index);
     }} onPointerMove={event => {
-      if (pointer.current === event.pointerId) select(range.current.anchor, indexAt(event));
+      if (pointer.current !== event.pointerId) return;
+      const index = indexAt(event);
+      if (index !== undefined) select(range.current.anchor, index);
     }} onPointerUp={event => {
-      if (pointer.current === event.pointerId) select(range.current.anchor, indexAt(event));
+      if (pointer.current === event.pointerId) {
+        const index = indexAt(event);
+        if (index !== undefined) select(range.current.anchor, index);
+      }
       pointer.current = undefined;
     }} onLostPointerCapture={() => { pointer.current = undefined; }}>
     {candidate?.regions?.map((box, index) =>

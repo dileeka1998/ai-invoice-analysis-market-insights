@@ -2,6 +2,7 @@
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
+from itertools import groupby
 import json
 import re
 from subprocess import CalledProcessError
@@ -12,7 +13,10 @@ from xml.etree import ElementTree
 
 from PIL import Image
 
+from research.data.shared_ocr import covering_box
+
 from .ocr import ExtractionDeadline, InvalidDocument, MAX_PAGES, ocr_output, page_images
+from .ocr_preprocessing import normalize_shading
 
 
 _LOCAL_NAME = '{http://www.w3.org/1999/xhtml}'
@@ -47,6 +51,44 @@ def hocr_characters(payload, pixel_box, page_size, ocr_size):
     return characters
 
 
+def _overlaps_line(first, second):
+    x0, y0, x1, y1 = first
+    left, top, right, bottom = second
+    width = min(x1, right) - max(x0, left)
+    height = min(y1, bottom) - max(y0, top)
+    return width > .4 * min(x1 - x0, right - left) and height > .5 * min(y1 - y0, bottom - top)
+
+
+def _line_segments(characters):
+    # Full-page OCR can group text in distant columns into one line.
+    for _, group in groupby(characters, key=lambda character: character['line']):
+        segment = []
+        for character in group:
+            if segment and character['bbox'][0] - segment[-1]['bbox'][2] > .04:
+                yield segment
+                segment = []
+            segment.append(character)
+        if segment:
+            yield segment
+
+
+def recover_shaded_lines(original, contrast):
+    """Keep the original reading order and add distinct lines seen through shading."""
+    known = [covering_box([character['bbox'] for character in segment]) for segment in _line_segments(original)]
+    if not known:
+        return contrast
+    characters = list(original)
+    next_line = max(character['line'] for character in original) + 1
+    for segment in _line_segments(contrast):
+        box = covering_box([character['bbox'] for character in segment])
+        if any(_overlaps_line(box, previous) for previous in known):
+            continue
+        known.append(box)
+        characters.extend({**character, 'line': next_line} for character in segment)
+        next_line += 1
+    return characters
+
+
 def source_characters(content, media_type, page_index, region=None):
     deadline = monotonic() + 18
     with closing(page_images(content, media_type, page_index=page_index)) as pages:
@@ -63,8 +105,16 @@ def source_characters(content, media_type, page_index, region=None):
             with crop.resize(ocr_size, Image.Resampling.LANCZOS) as enlarged:
                 enlarged.save(buffer, format='PNG')
             raster = buffer.getvalue()
-    payload = ocr_output(raster, deadline, '6' if region is not None else '3', '-c', 'hocr_char_boxes=1', 'hocr')
-    return hocr_characters(payload, pixel_box, (width, height), ocr_size)
+    def read_characters(image):
+        layout = '6' if region is not None else '3'
+        payload = ocr_output(image, deadline, layout, '-c', 'hocr_char_boxes=1', 'hocr')
+        return hocr_characters(payload, pixel_box, (width, height), ocr_size)
+
+    original = read_characters(raster)
+    try:
+        return recover_shaded_lines(original, read_characters(normalize_shading(raster)))
+    except (ExtractionDeadline, CalledProcessError, ElementTree.ParseError, OSError):
+        return original
 
 
 class SourceTextHandler(BaseHTTPRequestHandler):

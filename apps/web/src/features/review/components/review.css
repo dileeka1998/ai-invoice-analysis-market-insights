@@ -146,14 +146,15 @@
 }
 .source-text-overlay { cursor: text; }
 .source-highlight.source-text-preview, .source-highlight.source-text-highlight {
-  outline: none;
-  background: rgb(47 128 237 / 30%);
+  outline: 1px solid #102742;
+  box-shadow: 0 0 0 2px #fff;
+  background: rgb(52 143 255 / 26%);
 }
-.source-highlight.source-original-location { outline: none; background: none; }
+.source-highlight.source-original-location { outline: none; box-shadow: none; background: none; }
 .source-mark-modes button[aria-pressed="true"] { background: #d7ece4; color: #174b3d; }
 .source-mark-overlay:focus-visible { outline: 2px solid #005f4d; outline-offset: -2px; }
 .source-highlight.source-mark-preview { outline-style: dashed; }
-.source-highlight { display: block; position: absolute; outline: 2px solid #005f4d; background: rgb(21 167 133 / 25%); pointer-events: none; }
+.source-highlight { display: block; position: absolute; outline: 1px solid #10332b; box-shadow: 0 0 0 2px #fff; background: rgb(21 167 133 / 20%); pointer-events: none; }
 
 .review-editor fieldset { min-inline-size: 0; margin: 0; padding: .45rem .95rem .85rem; border: 0; }
 .review-editor legend { padding: .65rem .95rem 0; margin-inline: -.95rem; font-size: .875rem; font-weight: 700; }

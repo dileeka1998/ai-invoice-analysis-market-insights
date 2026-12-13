@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw
 
 from research.data.invoice_labels import AMOUNT, DESCRIPTION, PRICE, QUANTITY
 from research.data.shared_ocr import SharedOCR, Word
-from services.extraction.image_table_recovery import _contrast_image, _printed_table_total, recover_image_table
+from services.extraction.image_table_recovery import _printed_table_total, recover_image_table
+from services.extraction.ocr_preprocessing import normalize_shading
 
 
 class ImageTableRecoveryTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class ImageTableRecoveryTests(unittest.TestCase):
             draw.rectangle((40, 57, 53, 63), fill=245)
             draw.rectangle((118, 57, 131, 63), fill=55)
             image.save(buffer, 'PNG')
-            with Image.open(BytesIO(_contrast_image(buffer.getvalue()))) as normalized:
+            with Image.open(BytesIO(normalize_shading(buffer.getvalue()))) as normalized:
                 self.assertEqual(normalized.size, image.size)
                 self.assertLess(normalized.getpixel((46, 60)), 80)
                 self.assertLess(normalized.getpixel((123, 60)), 80)
@@ -43,7 +44,7 @@ class ImageTableRecoveryTests(unittest.TestCase):
 
         with (
             patch(f'{prefix}.page_images', side_effect=original_page),
-            patch(f'{prefix}._contrast_image', return_value=b'normalized'),
+            patch(f'{prefix}.normalize_shading', return_value=b'normalized'),
             patch(f'{prefix}.ocr_tsv', return_value=b''),
             patch(f'{prefix}.numbered_table_rows', return_value=[{'id': 0, 'fields': []}]) as reader,
         ):

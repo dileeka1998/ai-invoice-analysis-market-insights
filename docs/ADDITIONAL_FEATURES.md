@@ -19,6 +19,8 @@ Reviewers can currently link a manually entered value to a source page. OCR-extr
 3. Save the review. The field’s **Page** link jumps to that page and highlights the marked area. A **Reviewer-marked** label identifies the mark as reviewer-provided.
 4. While editing, choose **Adjust mark** or **Clear mark**. Clearing a mark on an unchanged value restores its OCR highlight. For a corrected value, **OCR page** takes you to the original location without highlighting the entire old value. Choose **Mark source** to link the exact corrected text.
 
+On shaded panels, text selection checks a second, higher-contrast OCR pass without changing the original invoice preview. Marks have a light and dark outline so they stand out on gray or colored backgrounds. Use **Area** when a value remains unreadable to OCR.
+
 ### What the app saves
 
 - A manual mark stays aligned with the printed value after zooming or reopening a PDF or image.
