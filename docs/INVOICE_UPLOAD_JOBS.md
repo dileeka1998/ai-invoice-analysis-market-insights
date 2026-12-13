@@ -13,7 +13,9 @@ The sign-in page and browser title use the **ai-invoice-analysis-market-insights
 
 ## OpenUI upload brief
 
-Select a job and choose **Generate upload brief**. The React feature renders OpenUI Lang using a small library of registered components for status, file details, and next steps. Invoice values and status come from the authorized job record. Generated layouts can arrange those components within the allowed templates. The renderer loads when a brief is requested. [OpenUI React renderer](https://www.openui.com/docs/surfaces/react) · [OpenUI component definitions](https://www.openui.com/docs/openui-lang/defining-components)
+Select a job and choose **Generate upload brief**. The React feature renders OpenUI Lang using a small library of registered components for status, file details, and next steps. Job status and file details come from the owner’s upload record. Generated layouts can arrange those components within the allowed templates. The renderer loads when a brief is requested. [OpenUI React renderer](https://www.openui.com/docs/surfaces/react) · [OpenUI component definitions](https://www.openui.com/docs/openui-lang/defining-components)
+
+For a completed upload, the brief and invoice panel load the latest saved review. The brief shows the current review status, vendor, invoice date, grand total, currency, and line-item count when available. The invoice panel shows the saved fields and line items after a correction. Save your edits in **Review invoice**, return to **Uploads**, and generate the brief to see them.
 
 The default preview uses a local OpenUI Lang layout. To enable model-generated layouts, set the following values in the local `.env` and recreate the API container. The base URL should include the provider's API prefix, for example `https://provider.example/v1`. The API appends `/chat/completions`. Supply a key only if your provider requires it.
 

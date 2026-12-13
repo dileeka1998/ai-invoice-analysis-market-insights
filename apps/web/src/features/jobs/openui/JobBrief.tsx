@@ -1,10 +1,11 @@
 import { createContext, useContext, useState } from 'react';
 import { createLibrary, defineComponent, Renderer } from '@openuidev/react-lang';
 import { z } from 'zod/v4';
-import type { JobBriefResponse, UploadJob } from '../api/jobs';
+import type { JobBriefResponse } from '../api/jobs';
+import type { UploadBriefContext } from '../components/UploadBriefFacts';
 import { StandardBrief, UploadBriefFact } from '../components/UploadBriefFacts';
 
-const Context = createContext<UploadJob | null>(null);
+const Context = createContext<UploadBriefContext | null>(null);
 
 function useJob() {
   const job = useContext(Context);
@@ -13,15 +14,15 @@ function useJob() {
 }
 
 function State() {
-  return <UploadBriefFact name="Status" job={useJob()} />;
+  return <UploadBriefFact name="Status" {...useJob()} />;
 }
 
 function FileDetails() {
-  return <UploadBriefFact name="File" job={useJob()} />;
+  return <UploadBriefFact name="File" {...useJob()} />;
 }
 
 function Next() {
-  return <UploadBriefFact name="Next step" job={useJob()} />;
+  return <UploadBriefFact name="Next step" {...useJob()} />;
 }
 
 const JobState = defineComponent({ name: 'JobState', description: 'Displays the recorded status.',
@@ -38,11 +39,11 @@ const Brief = defineComponent({
 
 const library = createLibrary({ root: 'JobBrief', components: [Brief, JobState, JobFile, JobNext] });
 
-export default function JobBrief({ job, brief }: { job: UploadJob; brief: JobBriefResponse }) {
+export default function JobBrief({ brief, ...context }: UploadBriefContext & { brief: JobBriefResponse }) {
   const [invalid, setInvalid] = useState(false);
-  if (invalid) return <StandardBrief job={job} />;
+  if (invalid) return <StandardBrief {...context} />;
 
-  return <Context.Provider value={job}>
+  return <Context.Provider value={context}>
     <p className="muted">{brief.source === 'model' ? 'Model-generated layout' : 'Local layout'}</p>
     <Renderer response={brief.response} library={library} onError={errors => {
       if (errors.length > 0) setInvalid(true);

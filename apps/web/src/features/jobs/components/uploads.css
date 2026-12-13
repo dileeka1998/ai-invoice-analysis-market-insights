@@ -32,6 +32,8 @@
 .job-brief-content > div { border: 1px solid var(--line); border-radius: .55rem; padding: .85rem; overflow-wrap: anywhere; }
 .job-brief-content h3 { font-size: .9rem; margin: 0 0 .4rem; color: var(--muted); }
 
+.job-brief-review { display: grid; gap: .45rem; border-block-start: 1px solid var(--line); padding-block-start: .8rem; }
+.job-brief-review h3, .job-brief-review dl { margin: 0; }
 .extraction-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem 1rem; }
 .extraction-fields dt { font-weight: 600; text-transform: capitalize; }
 .extraction-fields dd { margin: .25rem 0 0; overflow-wrap: anywhere; white-space: pre-line; }

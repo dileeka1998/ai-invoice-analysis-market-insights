@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError } from '../../../shared/api/client';
+import { getReview } from '../../review/api/review';
+import type { InvoiceReview } from '../../review/api/review';
 import { PRODUCT_NAME } from '../../../shared/ui/Brand';
 import { deleteUpload, getJobs, requestJobBrief, uploadInvoice } from '../api/jobs';
 import type { JobBriefResponse, UploadJob } from '../api/jobs';
@@ -28,11 +30,16 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
   const [loading, setLoading] = useState(true);
   const [generatingId, setGeneratingId] = useState<string>();
   const [deletingId, setDeletingId] = useState<string>();
+  const [reviewRequest, setReviewRequest] = useState(0);
+  const [latestReview, setLatestReview] = useState<{ jobId: string; request: number; review?: InvoiceReview }>();
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = jobs?.find(job => job.id === selectedId);
   const hasActiveJobs = jobs?.some(job => job.status === 'queued' || job.status === 'processing');
+  const completedId = !reviewJob && selected?.status === 'completed' ? selected.id : undefined;
+  const reviewResult = latestReview?.jobId === completedId && latestReview?.request === reviewRequest ? latestReview : undefined;
+  const awaitingReview = !!completedId && !reviewResult;
   const updating = loading || busy || refreshing || !!generatingId || !!deletingId;
 
   useEffect(() => {
@@ -80,6 +87,19 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
     };
   }, [hasActiveJobs, updating, reviewJob, onSessionExpired]);
 
+  useEffect(() => {
+    if (!completedId) return;
+    const abort = new AbortController();
+    getReview(completedId, abort.signal).then(review => {
+      if (!abort.signal.aborted) setLatestReview({ jobId: completedId, request: reviewRequest, review });
+    }).catch(failure => {
+      if (abort.signal.aborted) return;
+      if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
+      else setLatestReview({ jobId: completedId, request: reviewRequest });
+    });
+    return () => abort.abort();
+  }, [completedId, reviewRequest, onSessionExpired]);
+
   function reportFailure(failure: unknown, fallback: string) {
     if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
     else setError(failure instanceof ApiError ? failure.message : fallback);
@@ -115,6 +135,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
     setError('');
     try {
       setJobs(await getJobs());
+      setReviewRequest(current => current + 1);
     } catch (failure) {
       reportFailure(failure, 'Unable to refresh job statuses.');
     } finally {
@@ -137,6 +158,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
 
   function select(job: UploadJob) {
     setSelectedId(job.id);
+    setReviewRequest(current => current + 1);
     setBrief(undefined);
     setNotice('');
   }
@@ -163,7 +185,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
 
   if (reviewJob) return <Suspense fallback={<p role="status">Opening invoice review…</p>}>
     <InvoiceReviewWorkspace key={reviewJob.id} job={reviewJob} onSessionExpired={onSessionExpired}
-      onClose={() => onReviewChange()} onDirtyChange={onReviewDirty} />
+      onClose={() => { setReviewRequest(current => current + 1); onReviewChange(); }} onDirtyChange={onReviewDirty} />
   </Suspense>;
 
   return <main className="content upload-workspace">
@@ -211,12 +233,12 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
               onClick={() => remove(job)}>{deletingId === job.id ? 'Deleting…' : 'Delete upload'}</button>}
           </div>
           {selectedId === job.id && brief && <div className="upload-row-brief">
-            <UploadBrief job={job} brief={brief} />
+            <UploadBrief job={job} brief={brief} review={reviewResult?.review} awaitingReview={awaitingReview} />
           </div>}
         </li>)}
       </ul>}
     </section>
     {selected?.status === 'completed' && <ExtractionResult key={selected.id} job={selected}
-      onSessionExpired={onSessionExpired} />}
+      onSessionExpired={onSessionExpired} review={reviewResult?.review} awaitingReview={awaitingReview} />}
   </main>;
 }
