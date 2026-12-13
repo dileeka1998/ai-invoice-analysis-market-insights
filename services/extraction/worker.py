@@ -48,6 +48,9 @@ def process(connection, job, deadline: float, ocr_revision: str, extractor=extra
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     extractor = configured_extractor(os.environ)
+    if port := os.environ.get('REVIEW_OCR_PORT'):
+        from .source_text import serve_source_text
+        serve_source_text(int(port))
     LOGGER.info('Extraction pipeline: %s', os.environ.get('EXTRACTION_PIPELINE', 'ocr-rules'))
     revision = subprocess.check_output(['tesseract', '--version'], text=True).splitlines()[0]
     settings = {

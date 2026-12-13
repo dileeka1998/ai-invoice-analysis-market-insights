@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { UploadJob } from '../../jobs/api/jobs';
-import type { ReviewField, SourceMark } from '../api/review';
+import { getSourceCharacters } from '../api/review';
+import type { ReviewField, SourceCharacter, SourceMark } from '../api/review';
 import { fieldLabel } from '../../../shared/utils/field-label';
 
 import { SourceMarkOverlay } from './SourceMarkOverlay';
-import { sourceBoxStyle } from '../utils/source-box';
+import { TextMarkOverlay } from './TextMarkOverlay';
+import { matchingCharacterRange, sourceBoxStyle } from '../utils/source-box';
 
 const PdfSource = lazy(() => import('./PdfSource'));
 
@@ -25,7 +27,7 @@ function ImageSource({ file, children }: { file: Blob; children: ReactNode }) {
   </div>;
 }
 
-function SourceHighlight({ source, zoom }: { source: SourceMark; zoom: number }) {
+function SourceHighlight({ source, zoom, original }: { source: SourceMark; zoom: number; original: boolean }) {
   const highlight = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const box = highlight.current;
@@ -38,7 +40,13 @@ function SourceHighlight({ source, zoom }: { source: SourceMark; zoom: number })
       left: bounds.left - visible.left - (visible.width - bounds.width) / 2,
     });
   }, [source, zoom]);
-  return <span ref={highlight} aria-hidden="true" className="source-highlight" style={sourceBoxStyle(source.bbox)} />;
+  return <>
+    <span ref={highlight} aria-hidden="true"
+      className={`source-highlight${original || source.regions ? ' source-original-location' : ''}`}
+      style={sourceBoxStyle(source.bbox)} />
+    {!original && source.regions?.map((box, index) =>
+      <span key={index} aria-hidden="true" className="source-highlight source-text-highlight" style={sourceBoxStyle(box)} />)}
+  </>;
 }
 
 export function ReviewSource({ job, file, page, pageCount, selected, onPageChange, sourceError, onRetry, marking }: {
@@ -51,18 +59,65 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
   sourceError: boolean;
   onRetry: () => void;
   marking?: {
-    label: string; candidate?: SourceMark['bbox'];
-    onChange: (box: SourceMark['bbox']) => void;
-    onApply: (box: SourceMark['bbox']) => void;
+    label: string; field: ReviewField; candidate?: SourceMark;
+    mode: 'text' | 'area'; onModeChange: (mode: 'text' | 'area') => void;
+    onChange: (mark: SourceMark) => void;
+    onApply: (mark: SourceMark) => void;
     onCancel: () => void;
   };
 }) {
   const [zoom, setZoom] = useState(100);
+  const original = Boolean(selected && selected.originalValue !== null && selected.value !== selected.originalValue && !selected.manualSource);
   const source = selected?.manualSource ?? selected?.source;
   const sourceOnPage = source?.pageIndex === page - 1 ? source : undefined;
-  const highlight = marking ? <SourceMarkOverlay key={page} candidate={marking.candidate}
-    onChange={marking.onChange} onApply={marking.onApply} />
-    : sourceOnPage && <SourceHighlight source={sourceOnPage} zoom={zoom} />;
+  const fieldSource = marking?.field.source;
+  const region = fieldSource?.pageIndex === page - 1 ? fieldSource.bbox : undefined;
+  const regionKey = region?.join(',') ?? '';
+  const textKey = marking?.mode === 'text' ? `${job.id}:${page}:${regionKey}` : undefined;
+  const [text, setText] = useState<{ key: string; characters: SourceCharacter[] }>();
+  const textCache = useRef(new Map<string, SourceCharacter[]>());
+  useEffect(() => {
+    if (!textKey) return;
+    const cached = textCache.current.get(textKey);
+    if (cached) {
+      setText({ key: textKey, characters: cached });
+      return;
+    }
+    const abort = new AbortController();
+    const box = regionKey ? regionKey.split(',').map(Number) as SourceMark['bbox'] : undefined;
+    async function load() {
+      const cropped = await getSourceCharacters(job.id, page - 1, box, abort.signal);
+      return box && !cropped.length ? getSourceCharacters(job.id, page - 1, undefined, abort.signal) : cropped;
+    }
+    load().then(characters => {
+      if (!abort.signal.aborted) {
+        if (textCache.current.size >= 8) textCache.current.clear();
+        textCache.current.set(textKey, characters);
+        setText({ key: textKey, characters });
+      }
+    }).catch(() => {
+      if (!abort.signal.aborted) setText({ key: textKey, characters: [] });
+    });
+    return () => abort.abort();
+  }, [job.id, page, regionKey, textKey]);
+
+  const characters = text?.key === textKey ? text?.characters : undefined;
+  const textCandidate = marking && characters?.length
+    ? (marking.candidate?.regions ? marking.candidate : matchingCharacterRange(characters, marking.field.value, page - 1))
+    : undefined;
+  const areaCandidate = marking?.candidate ?? (fieldSource?.pageIndex === page - 1 ? fieldSource : undefined);
+  const candidate = marking?.mode === 'text' ? textCandidate : areaCandidate;
+  let highlight: ReactNode;
+  if (!marking) {
+    highlight = sourceOnPage && <SourceHighlight source={sourceOnPage} zoom={zoom} original={original} />;
+  } else if (marking.mode === 'area') {
+    highlight = <SourceMarkOverlay key={page} candidate={areaCandidate?.bbox}
+      onChange={bbox => marking.onChange({ pageIndex: page - 1, bbox })}
+      onApply={bbox => marking.onApply({ pageIndex: page - 1, bbox })} />;
+  } else if (characters?.length) {
+    highlight = <TextMarkOverlay key={textKey} characters={characters} candidate={textCandidate} pageIndex={page - 1}
+      onChange={marking.onChange} onApply={marking.onApply} />;
+  }
 
   return <section className="review-source" aria-labelledby="review-source-heading" onKeyDown={event => {
     if (marking && event.key === 'Escape') {
@@ -88,16 +143,28 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
     {marking && <div className="source-mark-toolbar">
       <div>
         <strong>Mark {marking.label}</strong>
-        <p id="source-mark-hint">Drag around the printed value. Use arrow keys to move the box or Shift + arrows to resize.</p>
+        <p id="source-mark-hint" role="status">
+          {marking.mode === 'area' ? 'Drag around the value, or use arrow keys to move the box and Shift + arrows to resize.'
+            : characters === undefined ? 'Reading text on this page…'
+            : characters.length ? 'Drag across the text to select it, or use Shift + Left or Right to extend a selection.'
+            : 'No selectable text found here. Choose Area to mark it by hand.'}
+        </p>
+      </div>
+      <div className="source-mark-buttons source-mark-modes" role="group" aria-label="Mark mode">
+        <button type="button" className="secondary" aria-pressed={marking.mode === 'text'}
+          onClick={() => marking.onModeChange('text')}>Text</button>
+        <button type="button" className="secondary" aria-pressed={marking.mode === 'area'}
+          onClick={() => marking.onModeChange('area')}>Area</button>
       </div>
       <div className="source-mark-buttons">
         <button type="button" className="secondary" onClick={marking.onCancel}>Cancel</button>
-        <button type="button" className="primary" disabled={!marking.candidate}
-          onClick={() => { if (marking.candidate) marking.onApply(marking.candidate); }}>Use mark</button>
+        <button type="button" className="primary" disabled={!candidate}
+          onClick={() => { if (candidate) marking.onApply(marking.mode === 'text' ? candidate : { pageIndex: candidate.pageIndex, bbox: candidate.bbox }); }}>Use mark</button>
       </div>
     </div>}
     {!marking && <p className="source-selection" role="status">
-      {sourceOnPage && selected ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} highlighted on page ${page}.`
+      {sourceOnPage && selected ? original ? `Original OCR location on page ${page}. Mark the corrected text to highlight it.`
+        : `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} highlighted on page ${page}.`
         : selected?.sourcePage === page - 1 ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} linked to page ${page}.` : ''}
     </p>}
     {sourceError && <>

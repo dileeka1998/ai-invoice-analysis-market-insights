@@ -24,13 +24,15 @@ class ExtractionDeadline(Exception):
     """The job exhausted its processing time."""
 
 
-def page_images(content: bytes, media_type: str):
+def page_images(content: bytes, media_type: str, *, page_index: int | None = None):
     if media_type == 'application/pdf':
         try:
             with pymupdf.open(stream=content, filetype='pdf') as document:
                 if not document.is_pdf or document.needs_pass or not 1 <= document.page_count <= MAX_PAGES:
                     raise InvalidDocument('Use an unlocked PDF containing 1 to 25 pages.')
-                for page in document:
+                if page_index is not None and not 0 <= page_index < document.page_count:
+                    raise InvalidDocument('Choose a page from this invoice.')
+                for page in document if page_index is None else (document[page_index],):
                     edge = max(page.rect.width, page.rect.height)
                     if not math.isfinite(edge) or edge <= 0:
                         raise InvalidDocument('A PDF page has invalid dimensions.')
@@ -41,6 +43,8 @@ def page_images(content: bytes, media_type: str):
             raise InvalidDocument('The PDF could not be decoded.') from None
         return
 
+    if page_index not in (None, 0):
+        raise InvalidDocument('Choose a page from this invoice.')
     try:
         with Image.open(BytesIO(content), formats=['PNG' if media_type == 'image/png' else 'JPEG']) as original:
             if original.width * original.height > MAX_IMAGE_PIXELS or getattr(original, 'n_frames', 1) != 1:
@@ -74,17 +78,21 @@ def words_from_tsv(payload: bytes, width: int, height: int) -> tuple[Word, ...]:
     return tuple(words)
 
 
-def ocr_tsv(image: bytes, deadline: float, psm: str = '3') -> bytes:
+def ocr_output(image: bytes, deadline: float, psm: str, *options: str) -> bytes:
     remaining = deadline - monotonic()
     if remaining <= 0:
         raise ExtractionDeadline
     try:
         return subprocess.run(
-            ['tesseract', 'stdin', 'stdout', '-l', 'eng', '--psm', psm, 'tsv'],
+            ['tesseract', 'stdin', 'stdout', '-l', 'eng', '--psm', psm, *options],
             input=image, capture_output=True, check=True, timeout=remaining,
         ).stdout
     except subprocess.TimeoutExpired:
         raise ExtractionDeadline from None
+
+
+def ocr_tsv(image: bytes, deadline: float, psm: str = '3') -> bytes:
+    return ocr_output(image, deadline, psm, 'tsv')
 
 
 def read_upload(content: bytes, media_type: str, deadline: float) -> SharedOCR:

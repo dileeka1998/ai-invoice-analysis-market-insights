@@ -40,7 +40,7 @@ function reviewFixture({ original = false } = {}) {
 
 test('saves and clears reviewer marks while preserving OCR and page-only evidence', async () => {
   const { service, extracted } = reviewFixture({ original: true });
-  const vendor = { pageIndex: 1, bbox: [.2, .3, .6, .45] };
+  const vendor = { pageIndex: 1, bbox: [.2, .3, .6, .45], regions: [[.3, .3, .6, .35], [.2, .4, .32, .45]] };
   const total = { pageIndex: 0, bbox: [.7, .7, .8, .8] };
   const rowMark = { pageIndex: 1, bbox: [.1, .5, .3, .6] };
   const save = (revision, edits, newRows = []) =>
@@ -49,6 +49,8 @@ test('saves and clears reviewer marks while preserving OCR and page-only evidenc
     { pageIndex: 2, bbox: vendor.bbox },
     { pageIndex: 0, bbox: [.7, .5, .4, .6] },
     { pageIndex: 0, bbox: [-.1, .5, .4, .6] },
+    { ...vendor, regions: [null] },
+    { ...vendor, regions: [[.1, .3, .4, .4]] },
   ]) {
     await assert.rejects(save(0, [{ fieldId: 'h-vendor', value: 'Source Vendor', manualSource: invalid }]),
       /Mark a valid area/);

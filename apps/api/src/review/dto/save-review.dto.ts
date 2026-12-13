@@ -18,6 +18,12 @@ class SourceMarkDto implements SourceMark {
   @Min(0, { each: true })
   @Max(1, { each: true })
   bbox!: SourceMark['bbox'];
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(150)
+  regions?: SourceMark['regions'];
 }
 
 class StandardRowMarkDto extends SourceMarkDto {

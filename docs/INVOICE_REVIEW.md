@@ -20,7 +20,7 @@ New extractions show recognized invoice labels and table headings as read by OCR
 
 The sidebar collapses when review opens. Use the **Workspace sidebar** button to expand it again. Page buttons identify fields with OCR coordinates. Review shows extracted and saved fields, plus columns explicitly added to the invoice. Use Add invoice field or Add line-item column to capture something the extractor missed. Saving a correction preserves the original prediction and its coordinates. Values entered from scratch can link to a page or carry a reviewer-marked highlight. The editor preserves the currency and date text as entered.
 
-[Mark the source of an invoice value](ADDITIONAL_FEATURES.md#mark-the-source-of-an-invoice-value) to link a missing value or refine an existing highlight. Use **Mark source** beside a field or line-item cell, select the printed value, then save the review.
+[Mark the source of an invoice value](ADDITIONAL_FEATURES.md#mark-the-source-of-an-invoice-value) to link a missing value or refine an existing highlight. Use **Mark source** beside a field or line-item cell, drag across the printed text, then save the review. Choose **Area** if the text isn’t selectable. A corrected OCR value uses an **OCR page** link until you mark the exact source.
 
 ## Invoice-specific fields and columns
 

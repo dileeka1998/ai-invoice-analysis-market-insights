@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, StreamableFile, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, StreamableFile, UseGuards } from '@nestjs/common';
 import { OriginGuard } from '../../auth/guards/origin.guard';
 import { SessionGuard } from '../../auth/guards/session.guard';
 import type { SignedInRequest } from '../../auth/session/session';
@@ -41,6 +41,13 @@ export class InvoiceReviewController {
   reopen(@Req() request: SignedInRequest, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() input: ReviewRevisionDto) {
     return this.reviews.reopen(request.session.userId, id, input.revision);
+  }
+
+  @Get('source-text')
+  @Header('Cache-Control', 'no-store')
+  sourceText(@Req() request: SignedInRequest, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Query('page') page: unknown, @Query('region') region: unknown) {
+    return this.reviews.sourceText(request.session.userId, id, page, region);
   }
 
   @Get('source')

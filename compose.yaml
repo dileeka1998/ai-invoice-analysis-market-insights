@@ -30,6 +30,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: invoice_workspace
       DB_ALLOW_LOCAL_KEY_RETRIEVAL: "true"
+      REVIEW_OCR_URL: http://extraction:8091
       OPENUI_API_BASE_URL: ${OPENUI_API_BASE_URL:-}
       OPENUI_MODEL: ${OPENUI_MODEL:-}
       OPENUI_API_KEY: ${OPENUI_API_KEY:-}
@@ -49,6 +50,7 @@ services:
       dockerfile: services/extraction/Dockerfile
       target: ${EXTRACTION_PIPELINE:-ocr-rules}
     environment:
+      REVIEW_OCR_PORT: "8091"
       EXTRACTION_PIPELINE: ${EXTRACTION_PIPELINE:-ocr-rules}
       LAYOUTLMV3_CHECKPOINT: ${LAYOUTLMV3_CHECKPOINT:-}
       DB_HOST: mysql

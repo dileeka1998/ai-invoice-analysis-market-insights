@@ -40,6 +40,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   const [markDraft, setMarkDraft] = useState<Record<string, SourceMark | null>>({});
   const [markTarget, setMarkTarget] = useState<MarkTarget>();
   const [candidate, setCandidate] = useState<SourceMark>();
+  const [markMode, setMarkMode] = useState<'text' | 'area'>('text');
   const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
   const [newRows, setNewRows] = useState<NewRow[]>([]);
   const [selected, setSelected] = useState<ReviewField>();
@@ -108,6 +109,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   }, [dirty, onDirtyChange]);
 
   function edit(field: ReviewField, value: string) {
+    setSelected(current => current?.id === field.id
+      ? { ...field, value, edited: field.originalValue !== null && value !== field.originalValue } : current);
     setDraft(current => {
       const next = { ...current };
       if (value === field.value) delete next[field.id];
@@ -146,8 +149,9 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     const targetPage = initial?.pageIndex ?? field.sourcePage;
     if (targetPage !== undefined) setPage(targetPage + 1);
     setSelected(field);
-    setCandidate(initial);
-    setMarkTarget({ field, trigger, update });
+    setCandidate(field.manualSource);
+    setMarkMode('text');
+    setMarkTarget({ field: { ...field, value: draft[field.id] ?? field.value }, trigger, update });
     document.getElementById('review-source-heading')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -243,7 +247,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
       setDraft({});
       setPageDraft({});
       setMarkDraft({});
-      setSelected(undefined);
+      setSelected(current => current && [...updated.headerFields, ...updated.lineItems.flatMap(row => row.fields)]
+        .find(field => field.id === current.id));
       setDefinitions([]);
       setNewRows([]);
       setNotice(updated.revision === review.revision ? 'No changes to save.' : `Saved revision ${updated.revision}.`);
@@ -324,10 +329,11 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
         sourceError={sourceError} onPageChange={value => { setPage(value); if (!markTarget) setSelected(undefined); }}
         marking={markTarget && {
           label: fieldLabel(markTarget.field.label, markTarget.field.custom?.printedLabel ?? markTarget.field.printedLabel),
-          candidate: candidate?.pageIndex === page - 1 ? candidate.bbox : undefined,
-          onChange: bbox => setCandidate({ pageIndex: page - 1, bbox }),
-          onApply: bbox => {
-            const manualSource = { pageIndex: page - 1, bbox };
+          field: markTarget.field, mode: markMode,
+          candidate: candidate?.pageIndex === page - 1 ? candidate : undefined,
+          onModeChange: mode => { setMarkMode(mode); setCandidate(undefined); },
+          onChange: setCandidate,
+          onApply: manualSource => {
             markTarget.update(manualSource);
             setSelected({ ...markTarget.field, manualSource });
             closeMark();

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { SaveReviewDto } from '../dto/save-review.dto';
 import { customFieldId, rowLabels, toInvoiceReview } from '../mappers/invoice-review.mapper';
 import { MAX_CUSTOM_FIELDS, MAX_MANUAL_ROWS, standardRowValues } from '../models/invoice-review';
@@ -18,14 +18,18 @@ function requireCurrentRevision(requested: number, current: number) {
   }
 }
 
+function validBox(box: SourceMark['bbox']) {
+  return Array.isArray(box) && box.length === 4 && box.every(value => Number.isFinite(value) && value >= 0 && value <= 1)
+    && box[0] < box[2] && box[1] < box[3];
+}
+
 function validateMark(mark: SourceMark, pageCount: number): SourceMark {
-  const [left, top, right, bottom] = mark.bbox;
-  if (!Number.isInteger(mark.pageIndex) || mark.pageIndex < 0 || mark.pageIndex >= pageCount
-      || mark.bbox.length !== 4 || !mark.bbox.every(value => Number.isFinite(value) && value >= 0 && value <= 1)
-      || left >= right || top >= bottom) {
+  if (!Number.isInteger(mark.pageIndex) || mark.pageIndex < 0 || mark.pageIndex >= pageCount || !validBox(mark.bbox)
+      || (mark.regions && !mark.regions.every(box => validBox(box)
+        && box[0] >= mark.bbox[0] && box[1] >= mark.bbox[1] && box[2] <= mark.bbox[2] && box[3] <= mark.bbox[3]))) {
     throw new BadRequestException('Mark a valid area on a page of this invoice.');
   }
-  return { pageIndex: mark.pageIndex, bbox: [...mark.bbox] };
+  return { pageIndex: mark.pageIndex, bbox: [...mark.bbox], ...(mark.regions ? { regions: mark.regions } : {}) };
 }
 
 @Injectable()
@@ -39,6 +43,29 @@ export class InvoiceReviewService {
 
   source(ownerId: string, jobId: string) {
     return this.reviews.source(ownerId, jobId);
+  }
+
+  async sourceText(ownerId: string, jobId: string, page: unknown, region: unknown) {
+    if (typeof page !== 'string' || !/^(?:0|[1-9][0-9]?)$/.test(page) || Number(page) > 24
+        || (region !== undefined && (typeof region !== 'string' || region.length > 100
+          || !validBox(region.split(',').map(Number) as SourceMark['bbox'])))) {
+      throw new BadRequestException('Choose a valid page or area of this invoice.');
+    }
+    const source = await this.reviews.source(ownerId, jobId);
+    const worker = process.env.REVIEW_OCR_URL;
+    if (!worker) throw new ServiceUnavailableException('Text selection is temporarily unavailable.');
+    const query = new URLSearchParams({ page });
+    if (typeof region === 'string') query.set('region', region);
+    try {
+      const result = await fetch(new URL(`/source-text?${query}`, worker), {
+        method: 'POST', body: new Uint8Array(source.content),
+        headers: { 'Content-Type': source.mediaType }, signal: AbortSignal.timeout(22000),
+      });
+      if (result.ok) return await result.json() as unknown;
+    } catch {
+      // The source image and area marking are available independently of OCR.
+    }
+    throw new ServiceUnavailableException('Text selection is temporarily unavailable.');
   }
 
   async verify(ownerId: string, jobId: string, revision: number, allowUnresolvedCurrency = false,

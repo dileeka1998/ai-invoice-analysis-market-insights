@@ -7,7 +7,7 @@ export interface CustomFieldDefinition {
   section?: string;
 }
 
-export type SourceMark = ExtractedField['source'];
+export type SourceMark = ExtractedField['source'] & { regions?: ExtractedField['source']['bbox'][] };
 export const standardRowValues = ['description', 'quantity', 'unitPrice', 'amount'] as const;
 
 export interface ReviewField {

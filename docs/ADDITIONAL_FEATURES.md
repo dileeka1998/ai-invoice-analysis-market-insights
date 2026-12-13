@@ -4,7 +4,7 @@ This page tracks additions to the invoice workspace and explains how to try them
 
 ## Mark the source of an invoice value
 
-Reviewers can currently link a manually entered value to a source page. OCR-extracted values can already highlight an exact spot on that page. Reviewers can also draw their own highlight for either kind of value.
+Reviewers can currently link a manually entered value to a source page. OCR-extracted values can already highlight an exact spot on that page. Reviewers can select exact text across lines or draw an area for either kind of value.
 
 | When | Example |
 | --- | --- |
@@ -15,9 +15,9 @@ Reviewers can currently link a manually entered value to a source page. OCR-extr
 ### Try it in review
 
 1. In **Review invoice**, select **Mark source** beside an invoice field or line-item cell.
-2. Open the correct page and draw a box around the printed value. Choose **Use mark** or **Cancel**. With a keyboard, focus the page and use the arrow keys to move the box, Shift + arrows to resize, and Enter to apply.
+2. Open the correct page and drag through the printed text in **Text** mode. A selection spanning two lines highlights just those parts of each line. Choose **Use mark** or **Cancel**. With a keyboard, use Left or Right to position the selection, Shift + Left or Right to extend it, and Enter to apply. If text is unavailable, switch to **Area** and draw around the value.
 3. Save the review. The field’s **Page** link jumps to that page and highlights the marked area. A **Reviewer-marked** label identifies the mark as reviewer-provided.
-4. While editing, choose **Adjust mark** or **Clear mark**. Clearing a mark on a recognized value restores its original OCR highlight.
+4. While editing, choose **Adjust mark** or **Clear mark**. Clearing a mark on an unchanged value restores its OCR highlight. For a corrected value, **OCR page** takes you to the original location without highlighting the entire old value. Choose **Mark source** to link the exact corrected text.
 
 ### What the app saves
 

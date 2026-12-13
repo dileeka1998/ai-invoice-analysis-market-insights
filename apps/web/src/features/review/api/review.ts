@@ -8,7 +8,13 @@ export interface CustomFieldDefinition {
   section?: string;
 }
 
-export type SourceMark = ExtractedField['source'];
+export type SourceMark = ExtractedField['source'] & { regions?: ExtractedField['source']['bbox'][] };
+
+export interface SourceCharacter {
+  text: string;
+  bbox: SourceMark['bbox'];
+  line: number;
+}
 
 export interface ReviewValue {
   value: string;
@@ -80,6 +86,12 @@ export function getReview(id: string, signal: AbortSignal) {
 export async function getSource(id: string, signal: AbortSignal) {
   const response = await requestResponse(`${reviewPath(id)}/source`, { signal });
   return response.blob();
+}
+
+export function getSourceCharacters(id: string, pageIndex: number, region: SourceMark['bbox'] | undefined, signal: AbortSignal) {
+  const query = new URLSearchParams({ page: String(pageIndex) });
+  if (region) query.set('region', region.join(','));
+  return request<SourceCharacter[]>(`${reviewPath(id)}/source-text?${query}`, { signal });
 }
 
 export function saveReview(id: string, payload: {

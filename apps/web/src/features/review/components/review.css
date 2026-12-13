@@ -144,6 +144,13 @@
   user-select: none;
   cursor: crosshair;
 }
+.source-text-overlay { cursor: text; }
+.source-highlight.source-text-preview, .source-highlight.source-text-highlight {
+  outline: none;
+  background: rgb(47 128 237 / 30%);
+}
+.source-highlight.source-original-location { outline: none; background: none; }
+.source-mark-modes button[aria-pressed="true"] { background: #d7ece4; color: #174b3d; }
 .source-mark-overlay:focus-visible { outline: 2px solid #005f4d; outline-offset: -2px; }
 .source-highlight.source-mark-preview { outline-style: dashed; }
 .source-highlight { display: block; position: absolute; outline: 2px solid #005f4d; background: rgb(21 167 133 / 25%); pointer-events: none; }

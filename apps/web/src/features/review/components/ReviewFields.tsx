@@ -26,6 +26,7 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
       const terms = /^(?:printed_)?terms(?:\s+(?:and|&)\s+|_and_)conditions\s*[:=]?$/i.test(field.label.trim());
       const missing = !terms && !value.trim() && (!field.custom || (field.custom.scope === 'document'
         && /^(?:(?:invoice\s+)?currency|grand total|invoice total)\s*[:=]?$/i.test(field.custom.printedLabel.trim())));
+      const originalLocation = !field.manualSource && !!field.source && field.originalValue !== null && value !== field.originalValue;
       const state = missing ? 'Missing' : field.edited ? 'Corrected' : undefined;
       const description = [state && `${id}-state`, original !== undefined && `${id}-original`].filter(Boolean).join(' ');
       const input = {
@@ -40,8 +41,8 @@ export function ReviewFields({ fields, draft, selected, onEdit, onSelect, pageCo
         <div className="review-field-heading">
           <label htmlFor={id}>{label}</label>
           {page !== undefined && <button type="button" className="review-source-link" aria-pressed={selected === field.id}
-            aria-label={`Show source for ${label}, page ${page + 1}`}
-            onClick={() => onSelect(field)}>Page {page + 1}</button>}
+            aria-label={`Show ${originalLocation ? 'original OCR source' : 'source'} for ${label}, page ${page + 1}`}
+            onClick={() => onSelect({ ...field, value })}>{originalLocation ? 'OCR page' : 'Page'} {page + 1}</button>}
           {field.manualSource && <span className="review-field-state">Reviewer-marked</span>}
           {state && <span className="review-field-state" id={`${id}-state`}>{state}</span>}
         </div>
