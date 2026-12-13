@@ -35,19 +35,21 @@ def hocr_characters(payload, pixel_box, page_size, ocr_size):
     lines = (tag for tag in root.iter(_LOCAL_NAME + 'span')
              if tag.get('class') in ('ocr_line', 'ocr_header', 'ocr_textfloat'))
     for line_index, line in enumerate(lines):
-        for tag in line.iter(_LOCAL_NAME + 'span'):
-            if tag.get('class') != 'ocrx_cinfo':
-                continue
-            match = _CHAR_BOX.search(tag.get('title', ''))
-            text = ''.join(tag.itertext()).strip()
-            if not match or not text:
-                continue
-            x0, y0, x1, y1 = map(int, match.groups())
-            if x0 < x1 and y0 < y1:
-                characters.append({'text': text, 'line': line_index, 'bbox': [
-                    max(0, (left + x0 * scale_x) / width), max(0, (top + y0 * scale_y) / height),
-                    min(1, (left + x1 * scale_x) / width), min(1, (top + y1 * scale_y) / height),
-                ]})
+        words = (tag for tag in line.iter(_LOCAL_NAME + 'span') if tag.get('class') == 'ocrx_word')
+        for word_index, word in enumerate(words):
+            for tag in word.iter(_LOCAL_NAME + 'span'):
+                if tag.get('class') != 'ocrx_cinfo':
+                    continue
+                match = _CHAR_BOX.search(tag.get('title', ''))
+                text = ''.join(tag.itertext()).strip()
+                if not match or not text:
+                    continue
+                x0, y0, x1, y1 = map(int, match.groups())
+                if x0 < x1 and y0 < y1:
+                    characters.append({'text': text, 'line': line_index, 'word': word_index, 'bbox': [
+                        max(0, (left + x0 * scale_x) / width), max(0, (top + y0 * scale_y) / height),
+                        min(1, (left + x1 * scale_x) / width), min(1, (top + y1 * scale_y) / height),
+                    ]})
     return characters
 
 

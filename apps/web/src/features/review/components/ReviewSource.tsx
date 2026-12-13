@@ -7,9 +7,17 @@ import { fieldLabel } from '../../../shared/utils/field-label';
 
 import { SourceMarkOverlay } from './SourceMarkOverlay';
 import { TextMarkOverlay } from './TextMarkOverlay';
-import { matchingCharacterRange, sourceBoxStyle } from '../utils/source-box';
+import { markedText, matchingCharacterRange, sourceBoxStyle } from '../utils/source-box';
 
 const PdfSource = lazy(() => import('./PdfSource'));
+
+const markInstructions = {
+  area: 'Drag around the value, or use arrow keys to move the box and Shift + arrows to resize.',
+  loading: 'Reading text on this page…',
+  missed: 'No readable text at that spot. Try a nearby character or choose Area.',
+  ready: 'Drag across the text to select it, or use Shift + Left or Right to extend a selection.',
+  unavailable: 'No selectable text found here. Choose Area to mark it by hand.',
+} as const;
 
 function ImageSource({ file, children }: { file: Blob; children: ReactNode }) {
   const [url, setUrl] = useState<string>();
@@ -59,10 +67,10 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
   sourceError: boolean;
   onRetry: () => void;
   marking?: {
-    label: string; field: ReviewField; candidate?: SourceMark;
+    label: string; field: ReviewField; candidate?: { mark: SourceMark; text?: string };
     mode: 'text' | 'area'; onModeChange: (mode: 'text' | 'area') => void;
-    onChange: (mark: SourceMark) => void;
-    onApply: (mark: SourceMark) => void;
+    onChange: (mark: SourceMark, text?: string) => void;
+    onApply: (mark: SourceMark, text?: string) => void;
     onCancel: () => void;
   };
 }) {
@@ -105,10 +113,14 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
 
   const characters = text?.key === textKey ? text?.characters : undefined;
   const textCandidate = marking && !missedText && characters?.length
-    ? (marking.candidate?.regions ? marking.candidate : matchingCharacterRange(characters, marking.field.value, page - 1))
+    ? (marking.candidate?.mark.regions ? marking.candidate : matchingCharacterRange(characters, marking.field.value, page - 1))
     : undefined;
-  const areaCandidate = marking?.candidate ?? (fieldSource?.pageIndex === page - 1 ? fieldSource : undefined);
-  const candidate = marking?.mode === 'text' ? textCandidate : areaCandidate;
+  const selectedText = textCandidate && characters
+    ? textCandidate.text ?? markedText(characters, textCandidate.mark) : undefined;
+  const areaCandidate = marking?.candidate?.mark ?? (fieldSource?.pageIndex === page - 1 ? fieldSource : undefined);
+  const candidate = marking?.mode === 'text' ? textCandidate?.mark : areaCandidate;
+  const instruction = marking?.mode === 'area' ? 'area' : characters === undefined ? 'loading'
+    : missedText ? 'missed' : characters.length ? 'ready' : 'unavailable';
   let highlight: ReactNode;
   if (!marking) {
     highlight = sourceOnPage && <SourceHighlight source={sourceOnPage} zoom={zoom} original={original} />;
@@ -117,8 +129,9 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
       onChange={bbox => marking.onChange({ pageIndex: page - 1, bbox })}
       onApply={bbox => marking.onApply({ pageIndex: page - 1, bbox })} />;
   } else if (characters?.length) {
-    highlight = <TextMarkOverlay key={textKey} characters={characters} candidate={textCandidate} pageIndex={page - 1}
-      onChange={mark => { setMissedText(false); marking.onChange(mark); }} onApply={marking.onApply}
+    highlight = <TextMarkOverlay key={textKey} characters={characters} candidate={textCandidate?.mark} pageIndex={page - 1}
+      onChange={(mark, text) => { setMissedText(false); marking.onChange(mark, text); }}
+      onApply={mark => marking.onApply(mark, selectedText)}
       onMiss={() => setMissedText(true)} />;
   }
 
@@ -144,27 +157,31 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
       </div>
     </div>
     {marking && <div className="source-mark-toolbar">
-      <div>
+      <div className="source-mark-control-row">
         <strong>Mark {marking.label}</strong>
-        <p id="source-mark-hint" role="status">
-          {marking.mode === 'area' ? 'Drag around the value, or use arrow keys to move the box and Shift + arrows to resize.'
-            : characters === undefined ? 'Reading text on this page…'
-            : missedText ? 'No readable text at that spot. Try a nearby character or choose Area.'
-            : characters.length ? 'Drag across the text to select it, or use Shift + Left or Right to extend a selection.'
-            : 'No selectable text found here. Choose Area to mark it by hand.'}
-        </p>
+        <div className="source-mark-buttons source-mark-modes" role="group" aria-label="Mark mode">
+          <button type="button" className="secondary" aria-pressed={marking.mode === 'text'}
+            onClick={() => marking.onModeChange('text')}>Text</button>
+          <button type="button" className="secondary" aria-pressed={marking.mode === 'area'}
+            onClick={() => marking.onModeChange('area')}>Area</button>
+        </div>
+        <div className="source-mark-buttons">
+          <button type="button" className="secondary" onClick={marking.onCancel}>Cancel</button>
+          <button type="button" className="primary" disabled={!candidate}
+            onClick={() => {
+              if (!candidate) return;
+              if (marking.mode === 'text') marking.onApply(candidate, selectedText);
+              else marking.onApply({ pageIndex: candidate.pageIndex, bbox: candidate.bbox });
+            }}>Use mark</button>
+        </div>
       </div>
-      <div className="source-mark-buttons source-mark-modes" role="group" aria-label="Mark mode">
-        <button type="button" className="secondary" aria-pressed={marking.mode === 'text'}
-          onClick={() => marking.onModeChange('text')}>Text</button>
-        <button type="button" className="secondary" aria-pressed={marking.mode === 'area'}
-          onClick={() => marking.onModeChange('area')}>Area</button>
-      </div>
-      <div className="source-mark-buttons">
-        <button type="button" className="secondary" onClick={marking.onCancel}>Cancel</button>
-        <button type="button" className="primary" disabled={!candidate}
-          onClick={() => { if (candidate) marking.onApply(marking.mode === 'text' ? candidate : { pageIndex: candidate.pageIndex, bbox: candidate.bbox }); }}>Use mark</button>
-      </div>
+      <p id="source-mark-hint" className="source-mark-hint" role="status">
+        {Object.entries(markInstructions).map(([state, message]) =>
+          <span key={state} aria-hidden={state !== instruction}>{message}</span>)}
+      </p>
+      {marking.mode === 'text' && <p className="source-mark-text" aria-label="Selected text">
+        {(selectedText?.length ?? 0) <= 1000 ? selectedText : 'Select up to 1,000 characters to fill the field.'}
+      </p>}
     </div>}
     {!marking && <p className="source-selection" role="status">
       {sourceOnPage && selected ? original ? `Original OCR location on page ${page}. Mark the corrected text to highlight it.`

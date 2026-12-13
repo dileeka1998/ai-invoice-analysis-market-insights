@@ -7,7 +7,7 @@ export function TextMarkOverlay({ characters, candidate, pageIndex, onChange, on
   characters: SourceCharacter[];
   candidate?: SourceMark;
   pageIndex: number;
-  onChange: (mark: SourceMark) => void;
+  onChange: (mark: SourceMark, text: string) => void;
   onApply: (mark: SourceMark) => void;
   onMiss: () => void;
 }) {
@@ -23,7 +23,8 @@ export function TextMarkOverlay({ characters, candidate, pageIndex, onChange, on
 
   function select(anchor: number, end: number) {
     range.current = { anchor, end };
-    onChange(characterRange(characters, anchor, end, pageIndex));
+    const { mark, text } = characterRange(characters, anchor, end, pageIndex);
+    onChange(mark, text);
   }
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {

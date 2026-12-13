@@ -20,7 +20,7 @@ const rowFieldKeys = {
 } as const;
 const newLine = { description: '', quantity: '', unitPrice: '', amount: '' };
 type NewRow = { key: string; values: NewReviewRow };
-type MarkTarget = { field: ReviewField; trigger: HTMLButtonElement; update: (mark: SourceMark) => void };
+type MarkTarget = { field: ReviewField; trigger: HTMLButtonElement; update: (mark: SourceMark, text?: string) => void };
 
 const statusLabels = { extracted: 'Extracted', corrected: 'Corrected', verified: 'Verified' } as const;
 
@@ -39,7 +39,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
   const [pageDraft, setPageDraft] = useState<Record<string, number | null>>({});
   const [markDraft, setMarkDraft] = useState<Record<string, SourceMark | null>>({});
   const [markTarget, setMarkTarget] = useState<MarkTarget>();
-  const [candidate, setCandidate] = useState<SourceMark>();
+  const [candidate, setCandidate] = useState<{ mark: SourceMark; text?: string }>();
   const [markMode, setMarkMode] = useState<'text' | 'area'>('text');
   const [definitions, setDefinitions] = useState<CustomFieldDefinition[]>([]);
   const [newRows, setNewRows] = useState<NewRow[]>([]);
@@ -132,7 +132,9 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     }));
   }
 
-  function updateMark(field: ReviewField, mark: SourceMark | null) {
+  function updateMark(field: ReviewField, mark: SourceMark | null, fill?: string) {
+    if (fill) setDraft(current => (current[field.id] ?? field.value).trim()
+      ? current : { ...current, [field.id]: fill });
     const original = [...originalHeaders, ...(review?.lineItems.flatMap(row => row.fields) ?? [])]
       .find(value => value.id === field.id)?.manualSource ?? null;
     setMarkDraft(current => {
@@ -144,12 +146,12 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     setSelected(current => current?.id === field.id ? undefined : current);
   }
 
-  function startMark(field: ReviewField, trigger: HTMLButtonElement, update: (mark: SourceMark) => void) {
+  function startMark(field: ReviewField, trigger: HTMLButtonElement, update: (mark: SourceMark, text?: string) => void) {
     const initial = field.manualSource ?? field.source ?? undefined;
     const targetPage = initial?.pageIndex ?? field.sourcePage;
     if (targetPage !== undefined) setPage(targetPage + 1);
     setSelected(field);
-    setCandidate(field.manualSource);
+    setCandidate(field.manualSource && { mark: field.manualSource });
     setMarkMode('text');
     setMarkTarget({ field: { ...field, value: draft[field.id] ?? field.value }, trigger, update });
     document.getElementById('review-source-heading')?.scrollIntoView({ block: 'nearest' });
@@ -161,11 +163,11 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     markTarget?.trigger.focus({ preventScroll: true });
   }
 
-  function markControls(update: (field: ReviewField, mark: SourceMark | null) => void) {
+  function markControls(update: (field: ReviewField, mark: SourceMark | null, fill?: string) => void) {
     if (!file || conflict) return {};
     return {
       onMark: (field: ReviewField, trigger: HTMLButtonElement) =>
-        startMark(field, trigger, mark => update(field, mark)),
+        startMark(field, trigger, (mark, fill) => update(field, mark, fill)),
       onClearMark: (field: ReviewField) => {
         if (markTarget?.field.id === field.id) closeMark();
         update(field, null);
@@ -190,12 +192,13 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     setSelected(current => current?.custom?.id === id ? undefined : current);
   }
 
-  function editNewColumn(rowKey: string, definitionId: string, change: Partial<ReviewValue>) {
+  function editNewColumn(rowKey: string, definitionId: string, change: Partial<ReviewValue>, fill?: string) {
     setNewRows(current => current.map(row => {
       if (row.key !== rowKey) return row;
       const columns = row.values.columns ?? [];
       const previous = columns.find(cell => cell.definitionId === definitionId);
       const cell = { definitionId, value: '', ...previous, ...change };
+      if (fill && !cell.value.trim()) cell.value = fill;
       const others = columns.filter(item => item.definitionId !== definitionId);
       return {
         ...row,
@@ -207,11 +210,15 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
     }));
   }
 
-  function editNewStandardMark(rowKey: string, column: StandardRowValue, mark: SourceMark | null) {
+  function editNewStandardMark(rowKey: string, column: StandardRowValue, mark: SourceMark | null, fill?: string) {
     setNewRows(current => current.map(row => {
       if (row.key !== rowKey) return row;
       const other = (row.values.sourceMarks ?? []).filter(entry => entry.column !== column);
-      return { ...row, values: { ...row.values, sourceMarks: mark ? [...other, { column, ...mark }] : other } };
+      return { ...row, values: {
+        ...row.values,
+        [column]: row.values[column].trim() ? row.values[column] : fill ?? row.values[column],
+        sourceMarks: mark ? [...other, { column, ...mark }] : other,
+      } };
     }));
     setSelected(undefined);
   }
@@ -330,11 +337,12 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
         marking={markTarget && {
           label: fieldLabel(markTarget.field.label, markTarget.field.custom?.printedLabel ?? markTarget.field.printedLabel),
           field: markTarget.field, mode: markMode,
-          candidate: candidate?.pageIndex === page - 1 ? candidate : undefined,
+          candidate: candidate?.mark.pageIndex === page - 1 ? candidate : undefined,
           onModeChange: mode => { setMarkMode(mode); setCandidate(undefined); },
-          onChange: setCandidate,
-          onApply: manualSource => {
-            markTarget.update(manualSource);
+          onChange: (mark, text) => setCandidate({ mark, text }),
+          onApply: (manualSource, text) => {
+            const fill = text?.trim();
+            markTarget.update(manualSource, fill && fill.length <= 1000 ? fill : undefined);
             setSelected({ ...markTarget.field, manualSource });
             closeMark();
           },
@@ -393,7 +401,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
             draft={{}} selected={selected?.id} onSelect={focusSource} onEdit={(field, value) => {
               setNewRows(current => current.map(entry => entry.key === row.key
                 ? { ...entry, values: { ...entry.values, [rowFieldKeys[field.label as keyof typeof rowFieldKeys]]: value } } : entry));
-            }} {...markControls((field, mark) => editNewStandardMark(row.key, rowFieldKeys[field.label as keyof typeof rowFieldKeys], mark))} />
+            }} {...markControls((field, mark, fill) =>
+              editNewStandardMark(row.key, rowFieldKeys[field.label as keyof typeof rowFieldKeys], mark, fill))} />
           <div className="review-field-grid">
             <label>Source page for standard values
               <select value={row.values.sourcePage ?? ''} onChange={event => {
@@ -420,8 +429,8 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
               editNewColumn(row.key, field.custom!.id, { sourcePage });
               setSelected(current => current?.id === field.id ? undefined : current);
             }}
-            onSelect={focusSource} {...markControls((field, manualSource) => {
-              editNewColumn(row.key, field.custom!.id, { manualSource });
+            onSelect={focusSource} {...markControls((field, manualSource, fill) => {
+              editNewColumn(row.key, field.custom!.id, { manualSource }, fill);
               setSelected(undefined);
             })} />}
           <button type="button" className="secondary"

@@ -7,14 +7,34 @@ function enclosing(first: Box, second: Box): Box {
     Math.max(first[2], second[2]), Math.max(first[3], second[3])];
 }
 
-export function characterRange(characters: SourceCharacter[], anchor: number, end: number, pageIndex: number): SourceMark {
+function selectionText(characters: SourceCharacter[]) {
+  return characters.map((character, i) => {
+    const previous = characters[i - 1];
+    const separated = previous && (previous.line !== character.line || previous.word !== character.word);
+    return separated ? ` ${character.text}` : character.text;
+  }).join('');
+}
+
+export function markedText(characters: SourceCharacter[], mark: SourceMark) {
+  if (!mark.regions) return undefined;
+  const regions = mark.regions;
+  return selectionText(characters.filter(({ bbox: [left, top, right, bottom] }) => {
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    return regions.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+  }));
+}
+
+export function characterRange(characters: SourceCharacter[], anchor: number, end: number, pageIndex: number) {
+  const selected = characters.slice(Math.min(anchor, end), Math.max(anchor, end) + 1);
   const lines = new Map<number, Box>();
-  for (const character of characters.slice(Math.min(anchor, end), Math.max(anchor, end) + 1)) {
+  for (const character of selected) {
     const line = lines.get(character.line);
     lines.set(character.line, line ? enclosing(line, character.bbox) : character.bbox);
   }
   const regions = [...lines.values()];
-  return { pageIndex, bbox: regions.reduce(enclosing), regions };
+  const mark: SourceMark = { pageIndex, bbox: regions.reduce(enclosing), regions };
+  return { mark, text: selectionText(selected) };
 }
 
 export function characterAt(characters: SourceCharacter[], x: number, y: number) {

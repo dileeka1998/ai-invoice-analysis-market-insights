@@ -122,17 +122,41 @@
 .review-page { position: relative; background: white; box-shadow: 0 1px 6px #15251b1c; }
 .review-page :is(img, canvas) { display: block; inline-size: 100%; block-size: auto; }
 .source-mark-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .65rem 1rem;
+  display: grid;
+  gap: .4rem;
   padding: .75rem 1rem;
   background: #edf6f2;
   border-block-end: 1px solid #c5dbd3;
   color: #173d35;
 }
-.source-mark-toolbar p { margin: .25rem 0 0; font-size: .875rem; }
+.source-mark-control-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem .75rem;
+}
+.source-mark-control-row strong { flex: 1 1 9rem; overflow-wrap: anywhere; }
+.source-mark-toolbar p { margin: 0; font-size: .875rem; }
+.source-mark-hint { display: grid; }
+.source-mark-hint span {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  opacity: 1;
+  transition: opacity 160ms ease-out;
+}
+.source-mark-hint span[aria-hidden="true"] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .source-mark-hint span { transition: none; }
+}
+.source-mark-text {
+  min-inline-size: 0;
+  block-size: 1.25rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .source-mark-buttons, .review-mark-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
 .source-mark-buttons button { min-block-size: 2.25rem; }
 .review-mark-actions { margin-block-start: .15rem; }

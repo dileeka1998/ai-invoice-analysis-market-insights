@@ -14,6 +14,7 @@ export interface SourceCharacter {
   text: string;
   bbox: SourceMark['bbox'];
   line: number;
+  word: number;
 }
 
 export interface ReviewValue {
