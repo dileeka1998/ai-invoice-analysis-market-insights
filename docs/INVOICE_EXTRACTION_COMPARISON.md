@@ -50,6 +50,8 @@ Compared with the app rules pipeline, LayoutLMv3 had higher line-item F1 on 7 in
 
 The two app runs compare what each deployed pipeline produces. The rules pipeline includes the financial and table recovery described here. LayoutLMv3 uses its model predictions and row reconciliation. The benchmark measures extracted descriptions and amounts on synthetic invoices. The primary DocILE result uses a different corpus and scores field localization and row membership under the [research protocol](EVALUATION_PROTOCOL.md).
 
+The [fine-tuning follow-up](LAYOUTLMV3_FINETUNING.md) traces missing line-item amounts through OCR, model rows, and the export.
+
 ### Financial header recovery on the full corpus
 
 The OCR + rules worker now checks aligned footer rows for printed subtotal, tax, and grand total. It retains the printed label and a source box around each value. It also links supported explicit currency codes and currency markers. A bare dollar sign can stay unresolved, and conflicting values may require review. This step reads the printed values and does not check whether the invoice arithmetic reconciles.

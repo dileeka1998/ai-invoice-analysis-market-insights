@@ -68,6 +68,7 @@ def main():
     parser.add_argument('--corpus', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--doc-id', action='append')
+    parser.add_argument('--audit-amounts', action='store_true', help='trace gold amounts through the model pipeline')
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Choose a new output file.')
@@ -78,14 +79,24 @@ def main():
         parser.error('Every requested document must appear in the manifest.')
 
     from services.extraction.pipeline import configured_extractor
-    from services.extraction.ocr import ExtractionDeadline, InvalidDocument
+    from services.extraction.ocr import ExtractionDeadline, InvalidDocument, read_upload
     from services.extraction.worker import JOB_TIMEOUT_SECONDS, extract_upload
 
     pipeline = os.environ.get('EXTRACTION_PIPELINE', 'ocr-rules')
+    if args.audit_amounts and pipeline != 'layoutlmv3':
+        parser.error('--audit-amounts requires the LayoutLMv3 pipeline.')
+    audit_path = args.output.with_name(f'{args.output.stem}-amount-audit.json')
+    if args.audit_amounts and audit_path.exists():
+        parser.error('Choose a new amount audit output file.')
     extractor = configured_extractor(os.environ)
     revision = check_output(['tesseract', '--version'], text=True).splitlines()[0]
     predictions = {}
     failures = {}
+    audits = {}
+    audit_failures = {}
+    if args.audit_amounts:
+        from .amount_audit import amount_audit
+
     for index, doc_id in enumerate(ids, 1):
         item = files[doc_id]
         path = args.corpus / item['file']
@@ -94,11 +105,21 @@ def main():
         job = SimpleNamespace(id=doc_id, content=content, sha256=item['sha256'].lower(),
                               media_type=MEDIA_TYPES[path.suffix.lower()])
         try:
-            _, record = extract_upload(job, started + JOB_TIMEOUT_SECONDS, revision, extractor)
+            raw, record = extract_upload(job, started + JOB_TIMEOUT_SECONDS, revision, extractor)
             predictions[doc_id] = export_record(record)
         except (ExtractionDeadline, InvalidDocument, CalledProcessError) as error:
             predictions[doc_id] = None
             failures[doc_id] = type(error).__name__
+        else:
+            if args.audit_amounts and 'line_items' in item['expected']['scored']:
+                try:
+                    ocr = read_upload(job.content, job.media_type, monotonic() + JOB_TIMEOUT_SECONDS)
+                except (ExtractionDeadline, InvalidDocument, CalledProcessError) as error:
+                    audit_failures[doc_id] = type(error).__name__
+                else:
+                    if ocr.input_sha256 != raw['method']['ocr']['input_sha256']:
+                        raise ValueError(f'OCR did not match the inference input for {doc_id}.')
+                    audits[doc_id] = amount_audit(item['expected'], ocr, raw, predictions[doc_id], amount)
         status = failures.get(doc_id, 'exported')
         print(f'[{index}/{len(ids)}] {doc_id}: {status} ({monotonic() - started:.1f}s)', flush=True)
 
@@ -110,6 +131,11 @@ def main():
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
         stream.write('\n')
+    if args.audit_amounts:
+        with audit_path.open('x', encoding='utf-8') as stream:
+            json.dump({'manifest_sha256': report['manifest_sha256'], 'checkpoint_revision': report['checkpoint_revision'],
+                       'audit_failures': audit_failures, 'documents': audits}, stream, indent=2)
+            stream.write('\n')
 
 
 if __name__ == '__main__':

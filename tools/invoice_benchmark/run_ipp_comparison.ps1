@@ -4,11 +4,15 @@ param(
     [string[]]$DocumentId,
     [ValidateSet('ocr-rules', 'layoutlmv3')]
     [string]$Pipeline = 'ocr-rules',
-    [string]$Checkpoint
+    [string]$Checkpoint,
+    [switch]$AuditAmounts
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if ($AuditAmounts -and $Pipeline -ne 'layoutlmv3') {
+    throw 'Use -AuditAmounts with -Pipeline layoutlmv3.'
+}
 $modelArguments = @()
 if ($Pipeline -eq 'layoutlmv3') {
     if (!$Checkpoint) {
@@ -63,6 +67,7 @@ $export = @(
     '--corpus', '/corpus', '--output', '/output/app-predictions.json'
 )
 foreach ($id in $DocumentId) { $export += @('--doc-id', $id) }
+if ($AuditAmounts) { $export += '--audit-amounts' }
 if ($Pipeline -eq 'layoutlmv3') {
     $dockerArguments = $modelArguments + $mounts + @('invoice-ipp-layoutlmv3:latest') + $export
 } else {
