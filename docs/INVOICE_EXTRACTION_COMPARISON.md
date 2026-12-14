@@ -16,6 +16,40 @@ The script checks the corpus files against the manifest hashes before running ou
 
 Report the two Tesseract versions with the scores. This is an end-to-end comparison on the synthetic corpus. The regex runner used Tesseract 5.4.0.20240606 and the app image used 5.3.0 in the smoke test. The app export maps fields already present in the worker output and leaves unsupported fields empty. The scorer defaults an omitted document type to invoice and an omitted discrepancy flag to false. These defaults do not show that the app can classify documents or detect inconsistent totals.
 
+### Run the same corpus through LayoutLMv3
+
+From the app repository, build the dedicated CPU benchmark image. The first build installs the model dependencies and may take several minutes.
+
+```powershell
+docker build --target layoutlmv3 -f services/extraction/Dockerfile -t invoice-ipp-layoutlmv3:latest .
+```
+
+Use the same command as the rules comparison and add `-Pipeline layoutlmv3`.
+
+```powershell
+.\tools\invoice_benchmark\run_ipp_comparison.ps1 -BenchmarkRepo 'C:\Users\dilee\dilee_repos\tesseract_01\invoice-extraction-benchmark' -Pipeline layoutlmv3
+```
+
+The script uses the selected 600-update checkpoint recorded in `.local-runs/layoutlmv3-checkpoint-study/candidate-600.json` and checks its SHA-256. You can specify a different fine-tuned checkpoint with `-Checkpoint`. The temporary container runs offline, reads the existing local model cache, and records the checkpoint revision in `app-predictions.json`. Use `-DocumentId clean-us-clean-simple` for a one-invoice smoke test. The running app and its database are unaffected.
+
+Both app pipelines use live Tesseract OCR and this benchmark's scorer. Compare the LayoutLMv3 reports with the app OCR + rules results below, or rerun both configurations with the same image dependencies. The rules pipeline includes its deployed table and header recovery. LayoutLMv3 uses its deployed inference and row reconciliation. This is a comparison of application pipelines on the synthetic corpus. The DocILE study separately compares frozen methods on shared cached OCR.
+
+#### LayoutLMv3 results on the full synthetic corpus
+
+The December 14, 2026 run completed all 181 documents with the selected 600-update checkpoint (`aaac79a53e92660713625038f3e920620c324bf4f560258011f9f1cc0b1fa649`). Both app runs used Tesseract 5.3.0 and the same manifest and benchmark scorer. The standalone regex run used Tesseract 5.4.0.20240606.
+
+| Measure | App OCR + LayoutLMv3 | App OCR + rules | Standalone regex |
+| --- | ---: | ---: | ---: |
+| Correct key header fields | 405 / 1,576 (25.7%) | 1,024 / 1,576 (65.0%) | 1,213 / 1,576 (77.0%) |
+| Invoices with all key headers correct | 0 / 181 | 16 / 181 | 76 / 181 |
+| Mean line-item F1 on 179 eligible invoices | 0.110 | 0.742 | 0.632 |
+| Invoices with all line items correct | 0 / 179 | 124 / 179 | 105 / 179 |
+| Inconsistent invoices flagged | 0 / 5 | 0 / 5 | 0 / 5 |
+
+Compared with the app rules pipeline, LayoutLMv3 had higher line-item F1 on 7 invoices, tied on 35, and had lower F1 on 137. Its export contained 1,542 rows, including 1,200 without a usable amount and 462 without a description. The corresponding app rules counts were 1,161, 36, and 18. The scorer needs both a matching description and amount to credit the row. The missing-value counts describe the exported rows, including extra rows.
+
+The two app runs compare what each deployed pipeline produces. The rules pipeline includes the financial and table recovery described here. LayoutLMv3 uses its model predictions and row reconciliation. The benchmark measures extracted descriptions and amounts on synthetic invoices. The primary DocILE result uses a different corpus and scores field localization and row membership under the [research protocol](EVALUATION_PROTOCOL.md).
+
 ### Financial header recovery on the full corpus
 
 The OCR + rules worker now checks aligned footer rows for printed subtotal, tax, and grand total. It retains the printed label and a source box around each value. It also links supported explicit currency codes and currency markers. A bare dollar sign can stay unresolved, and conflicting values may require review. This step reads the printed values and does not check whether the invoice arithmetic reconciles.
@@ -34,6 +68,22 @@ The December 14, 2026 comparison scored all 181 documents with the same corpus m
 | Inconsistent invoices flagged | 0 / 5 | 0 / 5 | 0 / 5 |
 
 All 383 new correct headers came from the four target fields, with no previously correct header lost. Line-item predictions were identical across the app runs. The app scored 55/179 invoice dates and 25/140 due dates, compared with 149/179 and 110/140 in the regex run. Arithmetic validation remains a separate review feature.
+
+### Date recovery on the full corpus
+
+The app looks for invoice and due date labels on aligned OCR rows, including separate columns. It keeps the printed date and its source box. The benchmark uses an ISO date when the day and month are resolved by the printed format, another date on the invoice, or US address evidence. When the order remains ambiguous, it keeps the printed value for review and exports an empty date to the scorer.
+
+The full rerun used the same 181 documents, manifest, scorer and Tesseract versions as the financial header comparison.
+
+| Measure | App before date recovery | App after date recovery | Standalone regex |
+| --- | ---: | ---: | ---: |
+| Invoice date | 55 / 179 (30.7%) | 127 / 179 (70.9%) | 149 / 179 (83.2%) |
+| Due date | 25 / 140 (17.9%) | 88 / 140 (62.9%) | 110 / 140 (78.6%) |
+| Correct key header fields | 889 / 1,576 (56.4%) | 1,024 / 1,576 (65.0%) | 1,213 / 1,576 (77.0%) |
+| Invoices with all key headers correct | 7 / 181 | 16 / 181 | 76 / 181 |
+| Mean line-item F1 | 0.742 | 0.742 | 0.632 |
+
+The paired comparison gained 83 correct invoice dates and 66 correct due dates. Eleven previously correct invoice dates and three previously correct due dates were empty in the new export, for a net gain of 135 fields. Line-item predictions were identical across all 181 documents.
 
 ## Fixture plan
 

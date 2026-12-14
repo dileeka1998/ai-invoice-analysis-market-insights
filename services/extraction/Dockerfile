@@ -23,7 +23,10 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 COPY --from=worker-code /app/contracts ./contracts/
 COPY --from=worker-code /app/research ./research/
 COPY --from=worker-code /app/services ./services/
-USER 10001:10001
+# PyTorch resolves the current username when it initializes its local cache.
+RUN groupadd --gid 10001 extraction \
+    && useradd --uid 10001 --gid 10001 --create-home extraction
+USER extraction:extraction
 
 FROM worker-code AS ocr-rules
 USER 10001:10001

@@ -1,11 +1,39 @@
 param(
     [Parameter(Mandatory)]
     [string]$BenchmarkRepo,
-    [string[]]$DocumentId
+    [string[]]$DocumentId,
+    [ValidateSet('ocr-rules', 'layoutlmv3')]
+    [string]$Pipeline = 'ocr-rules',
+    [string]$Checkpoint
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$modelArguments = @()
+if ($Pipeline -eq 'layoutlmv3') {
+    if (!$Checkpoint) {
+        $candidatePath = Join-Path $repo '.local-runs/layoutlmv3-checkpoint-study/candidate-600.json'
+        $candidate = (Get-Content $candidatePath -Raw -Encoding UTF8 | ConvertFrom-Json).methods.layoutlmv3
+        $Checkpoint = Join-Path $repo $candidate.checkpoint
+    }
+    $checkpointFile = (Resolve-Path $Checkpoint).Path
+    if ([IO.Path]::GetExtension($checkpointFile) -ne '.safetensors' -or !(Test-Path -LiteralPath $checkpointFile -PathType Leaf)) {
+        throw 'Choose a fine-tuned .safetensors checkpoint.'
+    }
+    if ($candidate -and (Get-FileHash -LiteralPath $checkpointFile -Algorithm SHA256).Hash -ne $candidate.checkpoint_sha256) {
+        throw 'The 600-update checkpoint does not match the recorded SHA-256.'
+    }
+    $modelCache = (Resolve-Path (Join-Path $repo '.local-models')).Path
+    $modelArguments = @(
+        'run', '--rm', '--pull', 'never', '--network', 'none',
+        '--env', 'EXTRACTION_PIPELINE=layoutlmv3',
+        '--env', 'LAYOUTLMV3_CHECKPOINT=invoice-model.safetensors',
+        '--volume', "$($modelCache):/app/.local-models:ro",
+        '--volume', "$($checkpointFile):/opt/invoice-checkpoints/invoice-model.safetensors:ro"
+    )
+} elseif ($Checkpoint) {
+    throw 'Use -Checkpoint only with -Pipeline layoutlmv3.'
+}
 $benchmark = (Resolve-Path $BenchmarkRepo).Path
 $corpus = (Resolve-Path (Join-Path $benchmark 'corpus/v1')).Path
 $manifest = Get-Content (Join-Path $corpus 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -24,16 +52,24 @@ foreach ($document in $selected) {
 
 $out = (New-Item -ItemType Directory -Path (Join-Path $repo ".local-runs/ipp-comparison/$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')")).FullName
 $app = Join-Path $out 'app-predictions.json'
-$dockerArguments = @(
-    'compose', 'run', '--rm', '--no-deps', '-T',
+$mounts = @(
     '--volume', "$($corpus):/corpus:ro",
     '--volume', "$($out):/output",
     '--volume', "$($repo)/tools:/app/tools:ro",
-    '--volume', "$($repo)/services/extraction:/app/services/extraction:ro",
-    'extraction', 'python', '-B', '-m', 'tools.invoice_benchmark.export_ipp',
+    '--volume', "$($repo)/services/extraction:/app/services/extraction:ro"
+)
+$export = @(
+    'python', '-B', '-m', 'tools.invoice_benchmark.export_ipp',
     '--corpus', '/corpus', '--output', '/output/app-predictions.json'
 )
-foreach ($id in $DocumentId) { $dockerArguments += @('--doc-id', $id) }
+foreach ($id in $DocumentId) { $export += @('--doc-id', $id) }
+if ($Pipeline -eq 'layoutlmv3') {
+    $dockerArguments = $modelArguments + $mounts + @('invoice-ipp-layoutlmv3:latest') + $export
+} else {
+    $dockerArguments = @('compose', 'run', '--rm', '--no-deps', '-T', '--env', 'EXTRACTION_PIPELINE=ocr-rules') +
+        $mounts + @('extraction') + $export
+}
+Write-Host "Benchmark pipeline: $Pipeline"
 
 Push-Location $repo
 try {

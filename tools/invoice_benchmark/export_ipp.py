@@ -3,6 +3,7 @@ import argparse
 from datetime import date
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 from subprocess import CalledProcessError, check_output
@@ -10,14 +11,12 @@ from time import monotonic
 from types import SimpleNamespace
 
 from .corpus import MEDIA_TYPES, verified_bytes
-from .scoring import date as normalize_date, decimal
+from .scoring import decimal
 
 
 HEADER_FIELDS = {
     'vendor_name': ('vendor_name',),
     'invoice_number': ('document_id', 'printed_invoice_number'),
-    'invoice_date': ('date_issue', 'printed_invoice_date'),
-    'due_date': ('date_due', 'printed_due_date'),
     'currency': ('invoice_currency', 'currency_code_amount_due', 'printed_currency', 'printed_currency_code'),
     'subtotal': ('amount_total_net', 'printed_subtotal', 'printed_sub_total', 'printed_total_exclusive'),
     'tax': ('amount_total_tax', 'printed_total_tax', 'printed_total_vat', 'printed_tax', 'printed_vat',
@@ -49,10 +48,9 @@ def export_record(record):
     prediction = {key: field_value(header, labels) for key, labels in HEADER_FIELDS.items()}
     currency = (prediction['currency'] or '').strip().upper()
     prediction['currency'] = currency if re.fullmatch(r'[A-Z]{3}', currency) else {'€': 'EUR', '£': 'GBP'}.get(currency)
-    for key in ('invoice_date', 'due_date'):
-        value = prediction[key]
-        parsed = normalize_date(value)
-        prediction[key] = parsed.isoformat() if parsed else value
+    for key, label in (('invoice_date', 'date_issue'), ('due_date', 'date_due')):
+        dates = {field['isoDate'] for field in header if field['label'] == label and field.get('isoDate')}
+        prediction[key] = dates.pop() if len(dates) == 1 else None
     for key in ('subtotal', 'tax', 'total_amount'):
         prediction[key] = amount(prediction[key])
 
@@ -79,9 +77,12 @@ def main():
     if set(ids) - files.keys():
         parser.error('Every requested document must appear in the manifest.')
 
+    from services.extraction.pipeline import configured_extractor
     from services.extraction.ocr import ExtractionDeadline, InvalidDocument
     from services.extraction.worker import JOB_TIMEOUT_SECONDS, extract_upload
 
+    pipeline = os.environ.get('EXTRACTION_PIPELINE', 'ocr-rules')
+    extractor = configured_extractor(os.environ)
     revision = check_output(['tesseract', '--version'], text=True).splitlines()[0]
     predictions = {}
     failures = {}
@@ -93,7 +94,7 @@ def main():
         job = SimpleNamespace(id=doc_id, content=content, sha256=item['sha256'].lower(),
                               media_type=MEDIA_TYPES[path.suffix.lower()])
         try:
-            _, record = extract_upload(job, started + JOB_TIMEOUT_SECONDS, revision)
+            _, record = extract_upload(job, started + JOB_TIMEOUT_SECONDS, revision, extractor)
             predictions[doc_id] = export_record(record)
         except (ExtractionDeadline, InvalidDocument, CalledProcessError) as error:
             predictions[doc_id] = None
@@ -101,7 +102,9 @@ def main():
         status = failures.get(doc_id, 'exported')
         print(f'[{index}/{len(ids)}] {doc_id}: {status} ({monotonic() - started:.1f}s)', flush=True)
 
-    report = {'system': f'Invoice workspace OCR + rules ({revision})', 'run_date': date.today().isoformat(),
+    name = 'OCR + LayoutLMv3' if pipeline == 'layoutlmv3' else 'OCR + rules'
+    report = {'system': f'Invoice workspace {name} ({revision})', 'run_date': date.today().isoformat(),
+              'pipeline': pipeline, 'checkpoint_revision': getattr(extractor, 'revision', None),
               'notes': 'Automatic extraction. No manual corrections, document classifier or discrepancy flags.',
               'manifest_sha256': sha256(manifest).hexdigest(), 'failures': failures, 'documents': predictions}
     with args.output.open('x', encoding='utf-8') as stream:
