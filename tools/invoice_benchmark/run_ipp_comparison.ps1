@@ -6,13 +6,15 @@ param(
     [string]$Pipeline = 'ocr-rules',
     [string]$Checkpoint,
     [switch]$AuditAmounts,
-    [switch]$ResolveAmountColumns
+    [switch]$ResolveAmountColumns,
+    [switch]$ResolveQuantityAmountConflicts,
+    [switch]$RecoverSplitAmounts
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-if (($AuditAmounts -or $ResolveAmountColumns) -and $Pipeline -ne 'layoutlmv3') {
-    throw 'Use -AuditAmounts or -ResolveAmountColumns with -Pipeline layoutlmv3.'
+if (($AuditAmounts -or $ResolveAmountColumns -or $ResolveQuantityAmountConflicts -or $RecoverSplitAmounts) -and $Pipeline -ne 'layoutlmv3') {
+    throw 'Amount audit and resolution options require -Pipeline layoutlmv3.'
 }
 $modelArguments = @()
 if ($Pipeline -eq 'layoutlmv3') {
@@ -70,6 +72,8 @@ $export = @(
 foreach ($id in $DocumentId) { $export += @('--doc-id', $id) }
 if ($AuditAmounts) { $export += '--audit-amounts' }
 if ($ResolveAmountColumns) { $export += '--resolve-amount-columns' }
+if ($ResolveQuantityAmountConflicts) { $export += '--resolve-quantity-amount-conflicts' }
+if ($RecoverSplitAmounts) { $export += '--recover-split-amounts' }
 if ($Pipeline -eq 'layoutlmv3') {
     $dockerArguments = $modelArguments + $mounts + @('invoice-ipp-layoutlmv3:latest') + $export
 } else {

@@ -4,10 +4,12 @@ import re
 
 from research.baseline.header_rules import CURRENCY_CODE
 from research.baseline.line_item_rules import FOOTER, TABLE_GAP, find_table, visual_rows
-from research.data.invoice_labels import AMOUNT, PRICE
+from research.data.invoice_labels import AMOUNT, PRICE, QUANTITY
+
+from .scoring import decimal
 
 
-def _table_rows(words):
+def recognized_amount_rows(words):
     table = None
     previous_bottom = 0
     for row in visual_rows(words):
@@ -23,7 +25,7 @@ def _table_rows(words):
         elif table and (FOOTER.match(text) or top - previous_bottom > TABLE_GAP):
             table = None
         elif table:
-            yield top, bottom, table
+            yield row, table
         previous_bottom = bottom
 
 
@@ -38,9 +40,10 @@ def _columns(fields, table):
     return roles
 
 
-def resolve_model_amount_columns(record, ocr):
+def resolve_model_amount_columns(record, ocr, *, include_quantity=False):
     """Drop price-column spans mislabeled as totals when one total is supported."""
-    pages = [list(_table_rows(words)) for words in ocr.pages]
+    pages = [[(min(word.bbox[1] for word in row), max(word.bbox[3] for word in row), table)
+              for row, table in recognized_amount_rows(words)] for words in ocr.pages]
     updated = []
     resolved = 0
     for row in record['lineItems']:
@@ -55,8 +58,15 @@ def resolve_model_amount_columns(record, ocr):
         matching = [table for top, bottom, table in pages[page] if top <= min(centers) <= max(centers) <= bottom]
         if len(matching) == 1:
             roles = _columns(amounts, matching[0])
-            if set(roles) == {PRICE, AMOUNT} and roles.count(AMOUNT) == 1:
-                discarded = {field['id'] for field, role in zip(amounts, roles, strict=True) if role == PRICE}
+            if roles.count(AMOUNT) != 1:
+                updated.append(row)
+                continue
+            accepted = set(roles) == {PRICE, AMOUNT}
+            if include_quantity and QUANTITY in roles and set(roles) <= {AMOUNT, PRICE, QUANTITY}:
+                total = amounts[roles.index(AMOUNT)]
+                accepted = decimal(total.get('printedValue', total['value'])) is not None
+            if accepted:
+                discarded = {field['id'] for field, role in zip(amounts, roles, strict=True) if role != AMOUNT}
                 updated.append({**row, 'fields': [field for field in fields if field['id'] not in discarded]})
                 resolved += 1
                 continue
