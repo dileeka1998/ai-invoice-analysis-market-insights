@@ -20,6 +20,35 @@ The additional report is `app-predictions-amount-audit.json` in the run folder. 
 
 All 34 expected amounts that appeared in model rows but disappeared from the export also appeared in rows with competing amount predictions. None of the model amount fields on these three cases failed numeric parsing. For the photo, OCR exposed all four expected amounts but the model did not emit any of them as usable line-item amounts. This sample identifies two failure modes to investigate. It does not estimate how common they are across the corpus.
 
+## Amount-column experiment
+
+Add `-ResolveAmountColumns` to the LayoutLMv3 comparison command to run the experimental resolver. It uses recognized table headings and predicted source boxes to remove a competing unit-price span when there is exactly one predicted total in the same OCR row's total column. It skips ambiguous column assignments, currency-labeled headings, and footer rows. The production extractor and original model predictions are unchanged.
+
+| Development invoice | Model mean line-item F1 without resolver | With resolver | Rows with conflicts resolved |
+| --- | ---: | ---: | ---: |
+| Clean US invoice | 0.00 | 0.86 | 3 |
+| Three-page GB invoice | 0.05 | 0.31 | 35 |
+| Mild perspective photo | 0.00 | 0.00 | 1 |
+| Three-invoice mean | 0.017 | 0.390 | 39 |
+
+The model checkpoint and header results were unchanged. On the photo, the correct line amounts were `2,539.08`, `3,835.25`, `2,167.62`, and `2,790.76`. The model's total-column spans contained `539,08`, `835,25`, `167,62`, and `790,76`. This points to incomplete amount spans, a different failure from competing columns. The three cases informed the resolver and are development evidence. Run it against the wider corpus and a fresh holdout before changing the worker.
+
+A second six-invoice development check compared the same model checkpoint and manifest. Mean line-item F1 rose from 0.000 to 0.368. Four invoices improved. The dual-currency invoice and the moderate-perspective photo stayed at zero. All six exported successfully.
+
+Run the full corpus from the app repository in PowerShell:
+
+```powershell
+.\tools\invoice_benchmark\run_ipp_comparison.ps1 -BenchmarkRepo 'C:\Users\dilee\dilee_repos\tesseract_01\invoice-extraction-benchmark' -Pipeline layoutlmv3 -ResolveAmountColumns
+```
+
+The previous full LayoutLMv3 baseline took about 6 minutes and 19 seconds before scoring. This experiment checks OCR geometry again, so allow extra time. Compare its reports with the unmodified LayoutLMv3 and OCR + rules runs using the same manifest. The optional `-AuditAmounts` report is useful for a handful of cases and is not needed to score the full comparison.
+
+### Full corpus results
+
+The full run exported all 181 documents using the same 600-update checkpoint, Tesseract version, and input manifest as the unmodified LayoutLMv3 baseline. Its mean line-item F1 rose from **11.0% to 38.9%** on the 179 eligible invoices. In the paired scores, 83 invoices improved, 96 tied, and none declined. Three invoices had all line items correct. Key-header accuracy stayed at **25.7%**.
+
+The resolver selected a total-column span in **709 rows across 127 invoices**. Rows with no usable amount fell from **1,200 to 586** out of 1,542 exported rows. The strongest category gain was on clean invoices, from 13.5% to 63.6% mean line-item F1. Photos improved from 8.8% to 30.8%, below the app rules result of 45.0% for the same photos. App OCR + rules remains the corpus reference at **74.2%** overall. The resolver stays a benchmark option while we prepare a fresh holdout.
+
 ## Candidate training and evaluation
 
 1. Inspect rows with competing model amounts. Check whether unit prices and line totals were given the same label before deciding what to change in row assembly.

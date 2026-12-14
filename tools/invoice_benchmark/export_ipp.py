@@ -69,6 +69,7 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--doc-id', action='append')
     parser.add_argument('--audit-amounts', action='store_true', help='trace gold amounts through the model pipeline')
+    parser.add_argument('--resolve-amount-columns', action='store_true', help='test printed columns on conflicting model amounts')
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Choose a new output file.')
@@ -83,8 +84,8 @@ def main():
     from services.extraction.worker import JOB_TIMEOUT_SECONDS, extract_upload
 
     pipeline = os.environ.get('EXTRACTION_PIPELINE', 'ocr-rules')
-    if args.audit_amounts and pipeline != 'layoutlmv3':
-        parser.error('--audit-amounts requires the LayoutLMv3 pipeline.')
+    if (args.audit_amounts or args.resolve_amount_columns) and pipeline != 'layoutlmv3':
+        parser.error('Amount auditing and column resolution require the LayoutLMv3 pipeline.')
     audit_path = args.output.with_name(f'{args.output.stem}-amount-audit.json')
     if args.audit_amounts and audit_path.exists():
         parser.error('Choose a new amount audit output file.')
@@ -94,6 +95,9 @@ def main():
     failures = {}
     audits = {}
     audit_failures = {}
+    column_resolution = {}
+    if args.resolve_amount_columns:
+        from .model_amount_columns import resolve_model_amount_columns
     if args.audit_amounts:
         from .amount_audit import amount_audit
 
@@ -106,6 +110,11 @@ def main():
                               media_type=MEDIA_TYPES[path.suffix.lower()])
         try:
             raw, record = extract_upload(job, started + JOB_TIMEOUT_SECONDS, revision, extractor)
+            if args.resolve_amount_columns:
+                ocr = read_upload(job.content, job.media_type, monotonic() + JOB_TIMEOUT_SECONDS)
+                if ocr.input_sha256 != raw['method']['ocr']['input_sha256']:
+                    raise ValueError(f'OCR did not match the inference input for {doc_id}.')
+                record, column_resolution[doc_id] = resolve_model_amount_columns(record, ocr)
             predictions[doc_id] = export_record(record)
         except (ExtractionDeadline, InvalidDocument, CalledProcessError) as error:
             predictions[doc_id] = None
@@ -113,7 +122,8 @@ def main():
         else:
             if args.audit_amounts and 'line_items' in item['expected']['scored']:
                 try:
-                    ocr = read_upload(job.content, job.media_type, monotonic() + JOB_TIMEOUT_SECONDS)
+                    if not args.resolve_amount_columns:
+                        ocr = read_upload(job.content, job.media_type, monotonic() + JOB_TIMEOUT_SECONDS)
                 except (ExtractionDeadline, InvalidDocument, CalledProcessError) as error:
                     audit_failures[doc_id] = type(error).__name__
                 else:
@@ -124,10 +134,14 @@ def main():
         print(f'[{index}/{len(ids)}] {doc_id}: {status} ({monotonic() - started:.1f}s)', flush=True)
 
     name = 'OCR + LayoutLMv3' if pipeline == 'layoutlmv3' else 'OCR + rules'
+    if args.resolve_amount_columns:
+        name += ' + amount-column resolution'
     report = {'system': f'Invoice workspace {name} ({revision})', 'run_date': date.today().isoformat(),
               'pipeline': pipeline, 'checkpoint_revision': getattr(extractor, 'revision', None),
               'notes': 'Automatic extraction. No manual corrections, document classifier or discrepancy flags.',
               'manifest_sha256': sha256(manifest).hexdigest(), 'failures': failures, 'documents': predictions}
+    if args.resolve_amount_columns:
+        report['amount_column_resolution_rows'] = column_resolution
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
         stream.write('\n')
