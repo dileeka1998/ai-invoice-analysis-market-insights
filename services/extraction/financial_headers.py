@@ -7,6 +7,8 @@ from research.baseline.header_rules import Line
 from research.baseline.line_item_rules import visual_rows
 from research.data.shared_ocr import Box, SharedOCR
 
+from .labeled_fields import is_label_start
+
 
 CURRENCY_CODES = r'(?:AUD|CAD|CHF|EUR|GBP|JPY|LKR|NAD|NZD|USD|ZAR|ZMW)'
 MARKERS = rf'(?:{CURRENCY_CODES}|(?:US|CA|AU|NZ|HK|N|R)?\$|R|€|£|¥|₹)'
@@ -46,13 +48,6 @@ class PrintedField:
     priority: int
 
 
-def _separated(line: Line, start: int) -> bool:
-    if start == 0:
-        return True
-    preceding = next((box for _, end, box in reversed(line.word_offsets) if end <= start), None)
-    return preceding is not None and line.box_for(start, start + 1)[0] - preceding[2] >= .045
-
-
 def _currency(marker: str) -> str | None:
     return marker.upper() if re.fullmatch(CURRENCY_CODES, marker, re.I) else CODE.get(marker.upper())
 
@@ -81,7 +76,7 @@ def recover_financial_headers(ocr: SharedOCR, headers: list[dict], line_items: l
         for row in visual_rows(words):
             line = Line.from_words(row)
             for match in CURRENCY.finditer(line.text):
-                if _separated(line, match.start()):
+                if is_label_start(line, match.start()):
                     candidates['invoice_currency'].append(PrintedField(
                         'invoice_currency', match['label'].strip(), match['code'].upper(), page,
                         line.box_for(*match.span('code')), 2,
@@ -90,7 +85,7 @@ def recover_financial_headers(ocr: SharedOCR, headers: list[dict], line_items: l
             if line.bbox[1] < max(.22, last_item_bottom[page] - .002):
                 continue
             match = FINANCIAL.search(line.text)
-            if not match or not _separated(line, match.start()):
+            if not match or not is_label_start(line, match.start()):
                 continue
             index = next(i for i in range(len(LABELS)) if match[f'k{i}'])
             label, priority, _ = LABELS[index]

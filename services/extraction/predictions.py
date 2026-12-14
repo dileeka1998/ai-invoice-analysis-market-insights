@@ -9,6 +9,7 @@ from research.data.shared_ocr import SharedOCR
 
 from .bilingual_tables import bilingual_rows
 from .financial_headers import recover_financial_headers
+from .invoice_dates import normalize_extracted_dates, recover_invoice_dates
 from .labeled_fields import EMAIL_ADDRESS, discovered_fields, separate_header_columns
 from .ocr import read_upload
 from .printed_amounts import printed_amounts
@@ -89,7 +90,10 @@ def initial_record(raw: dict, ocr: SharedOCR | None = None) -> dict:
         ]
         if raw['method']['name'] == 'ocr_rules':
             headers.extend(recover_financial_headers(header_ocr, headers, line_items))
+            headers = recover_invoice_dates(header_ocr, headers)
         headers.extend(discovered_fields(header_ocr, headers, line_items))
+        if raw['method']['name'] == 'layoutlmv3':
+            headers = normalize_extracted_dates(header_ocr, headers)
     return {
         'jobId': raw['document']['document_id'],
         'pipeline': 'layoutlmv3' if raw['method']['name'] == 'layoutlmv3' else 'ocr-rules',

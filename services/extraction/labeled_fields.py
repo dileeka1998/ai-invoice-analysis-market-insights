@@ -25,6 +25,13 @@ STANDARD_FIELDS = {
 }
 
 
+def is_label_start(line: Line, start: int) -> bool:
+    if start == 0:
+        return True
+    preceding = next((box for _, end, box in reversed(line.word_offsets) if end <= start), None)
+    return preceding is not None and line.box_for(start, start + 1)[0] - preceding[2] >= .045
+
+
 def _overlap(first: Box, second: Box) -> bool:
     return min(first[2], second[2]) > max(first[0], second[0]) and min(first[3], second[3]) > max(first[1], second[1])
 
