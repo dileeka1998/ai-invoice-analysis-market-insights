@@ -8,6 +8,7 @@ from research.baseline.run_invoice_baseline import RULES_REVISION
 from research.data.shared_ocr import SharedOCR
 
 from .bilingual_tables import bilingual_rows
+from .financial_headers import recover_financial_headers
 from .labeled_fields import EMAIL_ADDRESS, discovered_fields, separate_header_columns
 from .ocr import read_upload
 from .printed_amounts import printed_amounts
@@ -86,6 +87,8 @@ def initial_record(raw: dict, ocr: SharedOCR | None = None) -> dict:
             if not (field['label'] == 'vendor_name' and 'printedLabel' not in field
                     and EMAIL_ADDRESS.fullmatch(field['value']))
         ]
+        if raw['method']['name'] == 'ocr_rules':
+            headers.extend(recover_financial_headers(header_ocr, headers, line_items))
         headers.extend(discovered_fields(header_ocr, headers, line_items))
     return {
         'jobId': raw['document']['document_id'],

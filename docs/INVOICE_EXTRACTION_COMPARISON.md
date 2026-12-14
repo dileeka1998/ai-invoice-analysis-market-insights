@@ -4,6 +4,37 @@
 
 The benchmark compares the current Tesseract worker with a CPU [PP-StructureV3](https://www.paddleocr.ai/main/en/version3.x/pipeline_usage/PP-StructureV3.html) candidate. Both use the same fixtures and scoring. The candidate uses Paddle OCR for the shared header rules and Paddle's table output for line items. Its adapter requires a recognizable description and amount column and skips merged-cell tables.
 
+## Compare against the standalone Tesseract regex run
+
+Run the comparison from the app repository with Docker Desktop running and the local extraction image built. Point `-BenchmarkRepo` at the [InvoiceParser Pro benchmark](https://huggingface.co/datasets/drew-ipp/invoice-extraction-benchmark) checkout that contains your existing `predictions.json`.
+
+```powershell
+.\tools\invoice_benchmark\run_ipp_comparison.ps1 -BenchmarkRepo 'C:\Users\dilee\dilee_repos\tesseract_01\invoice-extraction-benchmark'
+```
+
+The script checks the corpus files against the manifest hashes before running our deployed OCR + rules extraction code, including its recovery steps. It uses a temporary container and does not create upload jobs. Both predictions go through the benchmark's own scorer. The script prints a side-by-side summary and keeps the predictions and per-document reports in a timestamped folder under `.local-runs/ipp-comparison`. To check setup quickly, pass `-DocumentId clean-us-clean-simple,hard-wrong-vat-amount,photo-perspective-mild`.
+
+Report the two Tesseract versions with the scores. This is an end-to-end comparison on the synthetic corpus. The regex runner used Tesseract 5.4.0.20240606 and the app image used 5.3.0 in the smoke test. The app export maps fields already present in the worker output and leaves unsupported fields empty. The scorer defaults an omitted document type to invoice and an omitted discrepancy flag to false. These defaults do not show that the app can classify documents or detect inconsistent totals.
+
+### Financial header recovery on the full corpus
+
+The OCR + rules worker now checks aligned footer rows for printed subtotal, tax, and grand total. It retains the printed label and a source box around each value. It also links supported explicit currency codes and currency markers. A bare dollar sign can stay unresolved, and conflicting values may require review. This step reads the printed values and does not check whether the invoice arithmetic reconciles.
+
+The December 14, 2026 comparison scored all 181 documents with the same corpus manifest and scorer. The app used Tesseract 5.3.0 for both runs. The standalone regex run used Tesseract 5.4.0.20240606.
+
+| Measure | App before | App after | Standalone regex |
+| --- | ---: | ---: | ---: |
+| Correct key header fields | 506 / 1,576 (32.1%) | 889 / 1,576 (56.4%) | 1,213 / 1,576 (77.0%) |
+| Invoices with all key headers correct | 0 / 181 | 7 / 181 | 76 / 181 |
+| Currency | 5 / 179 | 73 / 179 | 126 / 179 |
+| Subtotal | 0 / 179 | 108 / 179 | 112 / 179 |
+| Tax | 5 / 179 | 98 / 179 | 108 / 179 |
+| Total | 7 / 179 | 121 / 179 | 124 / 179 |
+| Mean line-item F1 | 0.742 | 0.742 | 0.632 |
+| Inconsistent invoices flagged | 0 / 5 | 0 / 5 | 0 / 5 |
+
+All 383 new correct headers came from the four target fields, with no previously correct header lost. Line-item predictions were identical across the app runs. The app scored 55/179 invoice dates and 25/140 due dates, compared with 149/179 and 110/140 in the regex run. Arithmetic validation remains a separate review feature.
+
 ## Fixture plan
 
 - **Regression.** Seven pinned [Drew-IPP benchmark](https://huggingface.co/datasets/drew-ipp/invoice-extraction-benchmark) cases cover tax, dual currency, several pages, photography, fax, and an incorrect printed VAT amount. Two optional local JPEGs cover wrapped numbered descriptions and a low-contrast shaded table.
