@@ -21,19 +21,24 @@ JOB_TIMEOUT_SECONDS = 180
 POLL_SECONDS = 2
 
 
+def extract_upload(job, deadline: float, ocr_revision: str, extractor=extract):
+    if hashlib.sha256(job.content).hexdigest() != job.sha256:
+        raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
+    ocr = read_upload(job.content, job.media_type, deadline)
+    raw = extractor(job, deadline, ocr_revision, ocr=ocr)
+    record = initial_record(raw, ocr)
+    if raw['method']['name'] == 'ocr_rules':
+        if rows := numbered_table_rows(job, ocr, record['lineItems'], deadline):
+            record['lineItems'] = rows
+        record['lineItems'] = recover_image_table(job, record['lineItems'], deadline, ocr=ocr)
+        recover_image_grand_total(job, record, deadline)
+        record['lineItems'] = recover_pdf_text_rows(job, record, deadline)
+    return raw, record
+
+
 def process(connection, job, deadline: float, ocr_revision: str, extractor=extract) -> None:
     try:
-        if hashlib.sha256(job.content).hexdigest() != job.sha256:
-            raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
-        ocr = read_upload(job.content, job.media_type, deadline)
-        raw = extractor(job, deadline, ocr_revision, ocr=ocr)
-        record = initial_record(raw, ocr)
-        if raw['method']['name'] == 'ocr_rules':
-            if rows := numbered_table_rows(job, ocr, record['lineItems'], deadline):
-                record['lineItems'] = rows
-            record['lineItems'] = recover_image_table(job, record['lineItems'], deadline, ocr=ocr)
-            recover_image_grand_total(job, record, deadline)
-            record['lineItems'] = recover_pdf_text_rows(job, record, deadline)
+        raw, record = extract_upload(job, deadline, ocr_revision, extractor)
     except InvalidDocument as error:
         repository.fail(connection, job.id, str(error))
     except ExtractionDeadline:
