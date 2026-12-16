@@ -24,6 +24,8 @@ services:
       PUBLIC_ORIGIN: http://127.0.0.1:${WEB_PORT:-8080}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
       APP_STORE: mysql
+      EXTRACTION_PIPELINE: ${EXTRACTION_PIPELINE:-ocr-rules}
+      LAYOUTLMV3_CHECKPOINT: ${LAYOUTLMV3_CHECKPOINT:-}
       APP_DEMO_DATA: ${APP_DEMO_DATA:-true}
       DB_HOST: mysql
       DB_USER: invoice_app

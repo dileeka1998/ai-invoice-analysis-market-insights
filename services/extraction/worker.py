@@ -1,18 +1,16 @@
-"""Process uploaded invoices using the CPU OCR baseline."""
+"""Process each upload once, with optional read-only comparison runs."""
 import hashlib
 import logging
 import os
 import subprocess
 from time import monotonic, sleep
 
-from mysql import connector
-
 from . import repository
 from .image_table_recovery import recover_image_grand_total, recover_image_table
 from .numbered_tables import numbered_table_rows
 from .ocr import ExtractionDeadline, InvalidDocument, read_upload
 from .pdf_text_tables import recover_pdf_text_rows
-from .pipeline import configured_extractor
+from .pipeline import worker_pipelines
 from .predictions import extract, initial_record
 
 
@@ -21,10 +19,7 @@ JOB_TIMEOUT_SECONDS = 180
 POLL_SECONDS = 2
 
 
-def extract_upload(job, deadline: float, ocr_revision: str, extractor=extract):
-    if hashlib.sha256(job.content).hexdigest() != job.sha256:
-        raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
-    ocr = read_upload(job.content, job.media_type, deadline)
+def run_method(job, deadline, ocr_revision, extractor, ocr):
     raw = extractor(job, deadline, ocr_revision, ocr=ocr)
     record = initial_record(raw, ocr)
     if raw['method']['name'] == 'ocr_rules':
@@ -36,9 +31,42 @@ def extract_upload(job, deadline: float, ocr_revision: str, extractor=extract):
     return raw, record
 
 
-def process(connection, job, deadline: float, ocr_revision: str, extractor=extract) -> None:
+def extract_upload(job, deadline: float, ocr_revision: str, extractor=extract):
+    """Compatibility entry point for the standalone benchmark."""
+    if hashlib.sha256(job.content).hexdigest() != job.sha256:
+        raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
+    return run_method(job, deadline, ocr_revision, extractor, read_upload(job.content, job.media_type, deadline))
+
+
+def run_job(job, deadline, ocr_revision, default, methods):
+    from .measure import measure
+    selected = job.pipeline or default
+    order = ('ocr-rules', 'layoutlmv3', 'ensemble') if job.compare else (selected,)
+    if selected not in order or any(name not in methods for name in order):
+        raise InvalidDocument('This worker cannot run the requested methods. Check the pipeline configuration.')
+    if hashlib.sha256(job.content).hexdigest() != job.sha256:
+        raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
+    with measure() as shared:
+        ocr = read_upload(job.content, job.media_type, deadline)
+    records, raw = {}, {}
+    for name in order:
+        if monotonic() >= deadline:
+            raise ExtractionDeadline
+        with measure() as stats:
+            raw[name], records[name] = run_method(job, deadline, ocr_revision, methods[name], ocr)
+        if records[name]['pipeline'] != name:
+            raise ValueError('Worker returned an unexpected method.')
+        records[name]['metrics'] = stats
+    # Only the selected record enters review. Snapshots stay unchanged after correction.
+    record = {**records[selected], 'ocrMetrics': shared}
+    if job.compare:
+        record['comparison'] = list(records.values())
+    return raw.pop(selected), record, raw
+
+
+def process(connection, job, deadline, ocr_revision, default, methods) -> None:
     try:
-        raw, record = extract_upload(job, deadline, ocr_revision, extractor)
+        raw, record, alternatives = run_job(job, deadline, ocr_revision, default, methods)
     except InvalidDocument as error:
         repository.fail(connection, job.id, str(error))
     except ExtractionDeadline:
@@ -47,12 +75,13 @@ def process(connection, job, deadline: float, ocr_revision: str, extractor=extra
         LOGGER.warning('Extraction failed (%s).', type(error).__name__)
         repository.fail(connection, job.id, 'Extraction failed while reading this invoice.')
     else:
-        repository.finish(connection, job.id, raw, record)
+        repository.finish(connection, job.id, raw, record, alternatives)
 
 
 def main() -> None:
+    from mysql import connector
     logging.basicConfig(level=logging.INFO)
-    extractor = configured_extractor(os.environ)
+    default, methods = worker_pipelines(os.environ)
     if port := os.environ.get('REVIEW_OCR_PORT'):
         from .source_text import serve_source_text
         serve_source_text(int(port))
@@ -72,7 +101,7 @@ def main() -> None:
                     if job is None:
                         sleep(POLL_SECONDS)
                     else:
-                        process(connection, job, started + JOB_TIMEOUT_SECONDS, revision, extractor)
+                        process(connection, job, started + JOB_TIMEOUT_SECONDS, revision, default, methods)
         except connector.Error as error:
             LOGGER.warning('Database operation failed (code %s). Reconnecting.', error.errno)
             sleep(POLL_SECONDS)

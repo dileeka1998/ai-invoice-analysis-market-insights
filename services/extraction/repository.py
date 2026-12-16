@@ -10,6 +10,8 @@ class ClaimedJob:
     media_type: str
     sha256: str
     content: bytes
+    pipeline: str | None = None
+    compare: bool = False
 
 
 @contextmanager
@@ -27,7 +29,7 @@ def _transaction(connection):
 def claim(connection, timeout_seconds: int) -> ClaimedJob | None:
     with _transaction(connection) as cursor:
         cursor.execute("""
-            SELECT id, media_type, sha256, content FROM upload_jobs
+            SELECT id, media_type, sha256, content, pipeline, compare_methods FROM upload_jobs
             WHERE status = 'queued' ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
         """)
         row = cursor.fetchone()
@@ -41,7 +43,7 @@ def claim(connection, timeout_seconds: int) -> ClaimedJob | None:
         return ClaimedJob(*row)
 
 
-def finish(connection, job_id: str, raw: dict, record: dict) -> bool:
+def finish(connection, job_id: str, raw: dict, record: dict, alternatives=None) -> bool:
     with _transaction(connection) as cursor:
         cursor.execute("""
             UPDATE upload_jobs SET status = 'completed'
@@ -49,8 +51,8 @@ def finish(connection, job_id: str, raw: dict, record: dict) -> bool:
         """, (job_id,))
         if cursor.rowcount != 1:
             return False
-        cursor.execute('INSERT INTO extraction_predictions (job_id, result) VALUES (%s, %s)',
-                       (job_id, json.dumps(raw)))
+        cursor.execute('INSERT INTO extraction_predictions (job_id, result, alternatives) VALUES (%s, %s, %s)',
+                       (job_id, json.dumps(raw), json.dumps(alternatives) if alternatives else None))
         cursor.execute('INSERT INTO extracted_invoices (job_id, record) VALUES (%s, %s)',
                        (job_id, json.dumps(record)))
         return True

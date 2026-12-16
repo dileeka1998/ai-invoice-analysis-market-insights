@@ -21,6 +21,10 @@ def extract(job, deadline: float, ocr_revision: str, *, ocr: SharedOCR | None = 
         ocr = read_upload(job.content, job.media_type, deadline)
     headers = extract_headers(ocr)
     items = extract_line_items(ocr)
+    return extraction_result(job, ocr_revision, ocr, headers, items)
+
+
+def extraction_result(job, ocr_revision, ocr, headers, items, *, method=None):
     warnings = [] if headers or items else [{
         'code': 'NO_FIELDS_FOUND', 'page_index': None, 'message': 'No supported invoice fields were found.',
     }]
@@ -36,6 +40,7 @@ def extract(job, deadline: float, ocr_revision: str, *, ocr: SharedOCR | None = 
         'method': {
             'name': 'ocr_rules', 'version': '1', 'configuration_id': 'app03-tesseract-rules-v1',
             'rules_revision': RULES_REVISION, 'model_revision': None,
+            **(method or {}),
             'ocr': {'engine': 'Tesseract (eng)', 'revision': ocr_revision, 'input_sha256': ocr.input_sha256},
         },
         'processing': {'status': 'completed', 'errors': [], 'warnings': warnings},
@@ -50,6 +55,7 @@ def _field(prediction: dict, captions: dict[str, str], amounts: dict[str, str]) 
     return {
         'id': prediction['field_id'], 'label': prediction['fieldtype'], 'value': prediction['text'],
         'source': {'pageIndex': source['page_index'], 'bbox': source['bbox']},
+        **({'confidence': prediction['confidence']} if 'confidence' in prediction else {}),
         **({'printedLabel': caption} if caption else {}),
         **({'printedValue': amount} if amount else {}),
     }
@@ -88,7 +94,7 @@ def initial_record(raw: dict, ocr: SharedOCR | None = None) -> dict:
             if not (field['label'] == 'vendor_name' and 'printedLabel' not in field
                     and EMAIL_ADDRESS.fullmatch(field['value']))
         ]
-        if raw['method']['name'] == 'ocr_rules':
+        if raw['method']['name'] in ('ocr_rules', 'ensemble'):
             headers.extend(recover_financial_headers(header_ocr, headers, line_items))
             headers = recover_invoice_dates(header_ocr, headers)
         headers.extend(discovered_fields(header_ocr, headers, line_items))
@@ -96,7 +102,7 @@ def initial_record(raw: dict, ocr: SharedOCR | None = None) -> dict:
             headers = normalize_extracted_dates(header_ocr, headers)
     return {
         'jobId': raw['document']['document_id'],
-        'pipeline': 'layoutlmv3' if raw['method']['name'] == 'layoutlmv3' else 'ocr-rules',
+        'pipeline': raw['method']['name'].replace('_', '-'),
         'pageCount': raw['document']['page_count'],
         'headerFields': headers,
         'lineItems': line_items,
