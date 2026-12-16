@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Pipeline } from '../models/upload-job';
+import type { JobPageDto } from '../dto/job-page.dto';
 import { createHash, randomUUID } from 'node:crypto';
 import { toPublicJob } from '../mappers/job.mapper';
 import { JobsRepository } from '../repositories/jobs.repository';
@@ -41,8 +42,16 @@ export class JobsService {
   }
 
   async list(ownerId: string) {
+    // Preserve the original array response for existing clients.
+    return (await this.page(ownerId, { page: 1, pageSize: 50 })).items;
+  }
+
+  async page(ownerId: string, query: JobPageDto) {
     const now = new Date();
-    return (await this.jobs.listForOwner(ownerId)).map(job => toPublicJob(job, now));
+    const { items, total, hasActive } = await this.jobs.listForOwner(ownerId, {
+      ...query, search: query.search?.trim(),
+    }, now);
+    return { items: items.map(job => toPublicJob(job, now)), total, hasActive };
   }
 
   async extraction(ownerId: string, id: string) {

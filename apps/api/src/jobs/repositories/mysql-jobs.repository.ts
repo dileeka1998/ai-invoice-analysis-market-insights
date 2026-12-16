@@ -4,7 +4,8 @@ import { QueryFailedError, Repository } from 'typeorm';
 import { uploadJobEntity } from '../entities/upload-job.entity';
 import { ExtractedInvoice } from '../models/extracted-invoice';
 import { NewUploadJob } from '../models/upload-job';
-import { JOB_LIST_LIMIT, JobsRepository, SavedUpload } from './jobs.repository';
+import type { JobPageDto } from '../dto/job-page.dto';
+import { JobsRepository, SavedUpload } from './jobs.repository';
 
 @Injectable()
 export class MySqlJobsRepository extends JobsRepository {
@@ -24,8 +25,25 @@ export class MySqlJobsRepository extends JobsRepository {
     }
   }
 
-  listForOwner(ownerId: string) {
-    return this.jobs.find({ where: { ownerId }, order: { createdAt: 'DESC', id: 'DESC' }, take: JOB_LIST_LIMIT });
+  async listForOwner(ownerId: string, query: JobPageDto, now: Date) {
+    const scope = this.jobs.createQueryBuilder('job').where('job.ownerId = :ownerId', { ownerId });
+    if (query.search) {
+      scope.andWhere('LOCATE(LOWER(:search), LOWER(job.filename)) > 0', { search: query.search });
+    }
+    if (query.pipeline) scope.andWhere('job.pipeline = :pipeline', { pipeline: query.pipeline });
+    // A processing job past its deadline is publicly timed out. Match the mapper's clock.
+    const processing = "(job.status = 'processing' AND (job.processingDeadlineAt IS NULL OR job.processingDeadlineAt > :now))";
+    const hasActive = await scope.clone().andWhere(`(job.status = 'queued' OR ${processing})`, { now }).getExists();
+    if (query.status === 'timed_out') {
+      scope.andWhere("job.status = 'processing' AND job.processingDeadlineAt <= :now", { now });
+    } else if (query.status === 'processing') {
+      scope.andWhere(processing, { now });
+    } else if (query.status) {
+      scope.andWhere('job.status = :status', { status: query.status });
+    }
+    const [items, total] = await scope.orderBy('job.createdAt', 'DESC').addOrderBy('job.id', 'DESC')
+      .skip((query.page - 1) * query.pageSize).take(query.pageSize).getManyAndCount();
+    return { items, total, hasActive };
   }
 
   async findExtractionForOwner(ownerId: string, id: string): Promise<ExtractedInvoice | null> {

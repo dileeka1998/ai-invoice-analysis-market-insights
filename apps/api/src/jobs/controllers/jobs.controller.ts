@@ -1,5 +1,5 @@
 import {
-  Controller, Delete, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile,
+  Controller, Delete, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res, UploadedFile,
   UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -7,6 +7,7 @@ import type { Response } from 'express';
 import { OriginGuard } from '../../auth/guards/origin.guard';
 import { SessionGuard } from '../../auth/guards/session.guard';
 import type { SignedInRequest } from '../../auth/session/session';
+import { JobPageDto } from '../dto/job-page.dto';
 import { JobBriefService } from '../services/job-brief.service';
 import { JobsService } from '../services/jobs.service';
 import { MAX_UPLOAD_BYTES } from '../utils/upload-file';
@@ -21,6 +22,12 @@ export class JobsController {
   @Header('Cache-Control', 'no-store')
   list(@Req() request: SignedInRequest) {
     return this.jobs.list(request.session.userId);
+  }
+
+  @Get('page')
+  @Header('Cache-Control', 'no-store')
+  page(@Req() request: SignedInRequest, @Query() query: JobPageDto) {
+    return this.jobs.page(request.session.userId, query);
   }
 
   @Get('pipelines')

@@ -5,6 +5,7 @@ const { createServer } = require('node:http');
 const { after, before, test } = require('node:test');
 const { createApplication } = require('../dist/app.js');
 const { toPublicJob } = require('../dist/jobs/mappers/job.mapper.js');
+const { MemoryJobsRepository } = require('../dist/jobs/repositories/memory-jobs.repository.js');
 
 const workspace = process.env.APP01_TEST_URL && new URL(process.env.APP01_TEST_URL);
 if (workspace && (workspace.protocol !== 'http:' || workspace.hostname !== '127.0.0.1')) {
@@ -188,6 +189,45 @@ test('OpenUI brief generation accepts only supported layouts and sends only stat
   assert.deepEqual(await fallback.json(), {
     response: 'root = JobBrief([JobState(), JobNext(), JobFile()])', source: 'local',
   });
+});
+
+test('filters before paging past 50 uploads and keeps literal searches private', { skip: Boolean(workspace) }, async () => {
+  const alice = await signIn('Alice');
+  const bob = await signIn('Bob');
+  const search = encodeURIComponent('batch_%');
+  const filename = 'BATCH_% test.pdf';
+  for (let i = 0; i < 52; i++) {
+    assert.equal((await upload(alice, pdf, randomUUID(), { filename })).status, 201);
+  }
+  await upload(alice, pdf, randomUUID(), { filename: 'batchOther.pdf' });
+  const path = `/page?search=${search}&pageSize=25&status=queued`;
+  const pages = await Promise.all([1, 2, 3].map(async page => (await view(alice, path + '&page=' + page)).json()));
+  assert.deepEqual(pages.map(page => page.items.length), [25, 25, 2]);
+  assert.equal(new Set(pages.flatMap(page => page.items.map(job => job.id))).size, 52);
+  assert.ok(pages.every(page => page.total === 52 && page.hasActive));
+  assert.equal((await (await view(alice)).json()).length, 50);
+  assert.deepEqual(await (await view(bob, path)).json(), { items: [], total: 0, hasActive: false });
+  assert.equal((await view('', path)).status, 401);
+  assert.deepEqual(await (await view(alice, `/page?search=${search}&status=completed`)).json(),
+    { items: [], total: 0, hasActive: true });
+  for (const bad of ['page=0', 'page=-2', 'page=abc', 'pageSize=500', 'status=unknown', 'pipeline=invalid',
+    'search=' + 'x'.repeat(201)]) {
+    assert.equal((await view(alice, '/page?' + bad)).status, 400, bad);
+  }
+});
+
+test('processing and timed out pages use the same boundary as public status', async () => {
+  const now = new Date('2026-12-16T00:00:00Z');
+  const repo = new MemoryJobsRepository();
+  for (const [id, ms, pipeline] of [['a', -1, 'ensemble'], ['b', 0, 'ensemble-plus'], ['c', 1, 'ensemble-plus']]) {
+    await repo.saveOnce({ id, ownerId: 'user', idempotencyKey: id, status: 'processing', pipeline,
+      createdAt: now, processingDeadlineAt: new Date(now.getTime() + ms) });
+  }
+  const ids = async (status, pipeline) => (await repo.listForOwner('user', { page: 1, pageSize: 5, status, pipeline }, now))
+    .items.map(job => job.id);
+  assert.deepEqual(await ids('processing'), ['c']);
+  assert.deepEqual(await ids('timed_out'), ['b', 'a']);
+  assert.deepEqual(await ids('timed_out', 'ensemble-plus'), ['b']);
 });
 
 test('only processing jobs with an elapsed deadline display a timeout', () => {
