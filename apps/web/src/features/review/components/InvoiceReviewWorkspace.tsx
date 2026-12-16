@@ -25,8 +25,9 @@ type MarkTarget = { field: ReviewField; trigger: HTMLButtonElement; update: (mar
 
 const statusLabels = { extracted: 'Extracted', corrected: 'Corrected', verified: 'Verified' } as const;
 
-export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose, onDirtyChange }: {
-  job: UploadJob;
+export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose, onDirtyChange, backLabel = 'Back to uploads' }: {
+  job: Pick<UploadJob, 'id' | 'filename'>;
+  backLabel?: string;
   onSessionExpired: () => void;
   onClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -313,7 +314,7 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
       <div className="review-title">
         <button type="button" className="review-back" disabled={saving}
           onClick={() => { if (!dirty || window.confirm('Leave this review and discard unsaved changes?')) onClose(); }}>
-          <span aria-hidden="true">←</span> Back to uploads
+          <span aria-hidden="true">←</span> {backLabel}
         </button>
         <h1 ref={heading} tabIndex={-1}>Review invoice</h1>
         <p className="muted">{job.filename}</p>

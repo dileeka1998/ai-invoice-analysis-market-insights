@@ -58,7 +58,7 @@ function SourceHighlight({ source, zoom, original }: { source: SourceMark; zoom:
 }
 
 export function ReviewSource({ job, file, page, pageCount, selected, onPageChange, sourceError, onRetry, marking }: {
-  job: UploadJob;
+  job: Pick<UploadJob, 'id'>;
   file?: Blob;
   page: number;
   pageCount: number;
@@ -195,7 +195,7 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
     {!sourceError && !file && <p role="status">Loading original invoice…</p>}
     {file && <div className="source-viewport" role="region" aria-label="Source page preview" tabIndex={0}>
       <div style={{ inlineSize: `${zoom}%` }}>
-        {job.mediaType === 'application/pdf' ? <Suspense fallback={<p role="status">Loading PDF viewer…</p>}>
+        {file.type === 'application/pdf' ? <Suspense fallback={<p role="status">Loading PDF viewer…</p>}>
           <PdfSource file={file} page={page}>{highlight}</PdfSource>
         </Suspense> : <ImageSource file={file}>{highlight}</ImageSource>}
       </div>
