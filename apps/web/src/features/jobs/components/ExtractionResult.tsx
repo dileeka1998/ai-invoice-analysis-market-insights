@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '../../../shared/api/client';
 import { fieldLabel } from '../../../shared/utils/field-label';
 import { getExtraction, pipelineNames } from '../api/jobs';
+import { recoveryNotes } from '../utils/recovery-notes';
 import type { InvoiceReview, ReviewField } from '../../review/api/review';
 import type { ExtractedField, ExtractedInvoice, Metrics, UploadJob } from '../api/jobs';
 
@@ -30,7 +31,8 @@ function Comparison({ result }: { result: ExtractedInvoice }) {
   if (!result.comparison) return null;
   return <section className="method-comparison" aria-label="Original results">
     <h3>Original results before review</h3>
-    <p>All three methods used the same OCR. Row counts and model scores cannot establish accuracy.</p>
+    <p>All methods start with the same OCR. Row counts and model scores cannot establish accuracy.</p>
+    {result.tableRecovery && <p>Enhanced time includes the shared ensemble run and additional table checks.</p>}
     <div className="method-grid">
       {result.comparison.map(run => <article key={run.pipeline}>
         <h4>{run.pipeline && pipelineNames[run.pipeline]}</h4>
@@ -87,6 +89,7 @@ export function ExtractionResult({ job, onSessionExpired, review, awaitingReview
     {!awaitingReview && headers && items && <>
       {result?.pipeline && <p className="muted">Review method · {pipelineNames[result.pipeline]}
         {result.pipeline === 'ensemble' && ' · rule-based headers and ensemble line items'}</p>}
+      {result?.tableRecovery && !saved && <p>{recoveryNotes[result.tableRecovery]}</p>}
       {result?.ocrMetrics && <p>Tesseract OCR · <RunMetrics metrics={result.ocrMetrics} />
         {result.metrics && <> · Selected extraction · <RunMetrics metrics={result.metrics} /></>}</p>}
       {result?.metrics && <small className="muted">RSS is sampled worker memory including resident models.

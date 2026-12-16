@@ -13,12 +13,13 @@ export interface ExtractedField {
 export interface ExtractedLineItem {
   id: number;
   fields: ExtractedField[];
-  provenance?: 'pdf_text' | 'image_ocr_retry';
+  provenance?: 'pdf_text' | 'image_ocr_retry' | 'ensemble_table';
 }
 
 export interface Metrics { elapsedMs: number; peakRssBytes: number }
 
 export interface ExtractionSnapshot {
+  tableRecovery?: 'recovered' | 'conflict' | 'unchanged' | 'unavailable' | 'total-mismatch';
   jobId: string;
   pipeline?: Pipeline;
   metrics?: Metrics;

@@ -75,6 +75,7 @@ export function toInvoiceReview(
     ],
   }));
   return {
+    ...(extracted.tableRecovery && { tableRecovery: extracted.tableRecovery }),
     revision: latest?.revision ?? 0, status,
     guidance: reviewGuidance(headerFields, lineItems),
     verification: status === 'verified' && latest

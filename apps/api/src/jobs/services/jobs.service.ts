@@ -15,8 +15,8 @@ export class JobsService {
     if (mode === 'layoutlmv3' || (mode === 'ensemble' && process.env.LAYOUTLMV3_CHECKPOINT)) {
       pipelines.push('layoutlmv3');
     }
-    if (mode === 'ensemble') pipelines.push('ensemble');
-    return { pipelines, defaultPipeline: mode, canCompare: pipelines.length === 3 };
+    if (mode === 'ensemble') pipelines.push('ensemble', 'ensemble-plus');
+    return { pipelines, defaultPipeline: mode, canCompare: pipelines.includes('layoutlmv3') && mode === 'ensemble' };
   }
 
   async enqueue(ownerId: string, idempotencyKey: string, file: UploadedInvoice | undefined,

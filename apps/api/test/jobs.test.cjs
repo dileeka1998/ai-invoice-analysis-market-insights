@@ -83,13 +83,18 @@ test('only accepts configured methods and binds comparison options to retry keys
   process.env.EXTRACTION_PIPELINE = 'ocr-rules';
   assert.equal((await view('', '/pipelines')).status, 401);
   assert.equal((await send('ensemble')).status, 400);
+  assert.equal((await send('ensemble-plus')).status, 400);
   assert.equal((await send('ocr-rules', 'true')).status, 400);
   process.env.EXTRACTION_PIPELINE = 'ensemble';
   delete process.env.LAYOUTLMV3_CHECKPOINT;
   assert.equal((await send('layoutlmv3')).status, 400);
+  assert.equal((await send('ensemble-plus', 'true')).status, 400);
+  const enhanced = await upload(alice, pdf, randomUUID(), { headers: { 'X-Extraction-Pipeline': 'ensemble-plus' } });
+  assert.equal(enhanced.status, 201);
+  assert.equal((await enhanced.json()).pipeline, 'ensemble-plus');
   process.env.LAYOUTLMV3_CHECKPOINT = 'test.safetensors';
   assert.deepEqual(await (await view(alice, '/pipelines')).json(), {
-    pipelines: ['ocr-rules', 'layoutlmv3', 'ensemble'], defaultPipeline: 'ensemble', canCompare: true,
+    pipelines: ['ocr-rules', 'layoutlmv3', 'ensemble', 'ensemble-plus'], defaultPipeline: 'ensemble', canCompare: true,
   });
   assert.equal((await send('unknown')).status, 400);
   assert.equal((await send('ensemble', 'yes')).status, 400);
@@ -99,6 +104,7 @@ test('only accepts configured methods and binds comparison options to retry keys
   assert.equal(job.pipeline, 'ensemble');
   assert.equal(job.compareMethods, true);
   assert.equal((await send('ensemble', 'true')).status, 200);
+  assert.equal((await send('ensemble-plus', 'true')).status, 409);
   assert.equal((await send('layoutlmv3', 'true')).status, 409);
   assert.equal((await send('ensemble')).status, 409);
 });

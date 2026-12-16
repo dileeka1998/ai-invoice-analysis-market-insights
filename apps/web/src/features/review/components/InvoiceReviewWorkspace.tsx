@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { PRODUCT_NAME } from '../../../shared/ui/Brand';
 import { ApiError } from '../../../shared/api/client';
 import type { UploadJob } from '../../jobs/api/jobs';
+import { recoveryNotes } from '../../jobs/utils/recovery-notes';
 import { changeReviewStatus, getReview, getSource, saveReview } from '../api/review';
 import type { CustomFieldDefinition, InvoiceReview, NewReviewRow, ReviewField, ReviewValue, SourceMark, StandardRowValue } from '../api/review';
 import { fieldsBySection, pendingField } from '../utils/custom-fields';
@@ -380,11 +381,13 @@ export default function InvoiceReviewWorkspace({ job, onSessionExpired, onClose,
         </div>
         {!verified && <AddReviewField scope="line_item" disabled={!canAddField} saving={saving} pending={pendingColumns}
           onAdd={addDefinition} onRemove={removeDefinition} />}
-        {!review.lineItems.length && !newRows.length && <p>No line items{verified ? '.' : ' yet.'}</p>}
+          {review.tableRecovery && !review.revision && <p className="review-recovered-note">{recoveryNotes[review.tableRecovery]}</p>}
+          {!review.lineItems.length && !newRows.length && <p>No line items{verified ? '.' : ' yet.'}</p>}
         {review.lineItems.map((row, index) => <fieldset className="review-line-item" key={row.id} disabled={saving}>
           <legend>Line item {index + 1}
             {row.provenance === 'pdf_text' && <span className="review-recovered-note"> · PDF text, check source</span>}
             {row.provenance === 'image_ocr_retry' && <span className="review-recovered-note"> · OCR retry, check source</span>}
+              {row.provenance === 'ensemble_table' && <span className="review-recovered-note"> · Recovered table row</span>}
           </legend>
           <ReviewFields fields={withDraftSources([...row.fields, ...pendingColumns.map(field => pendingField(field, row.id))])}
             draft={draft} selected={selected?.id} onEdit={edit} onSelect={focusSource}

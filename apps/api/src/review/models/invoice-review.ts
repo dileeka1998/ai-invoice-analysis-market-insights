@@ -1,4 +1,4 @@
-import type { ExtractedField, ExtractedLineItem } from '../../jobs/models/extracted-invoice';
+import type { ExtractedField, ExtractedLineItem, ExtractionSnapshot } from '../../jobs/models/extracted-invoice';
 
 export interface CustomFieldDefinition {
   id: string;
@@ -58,6 +58,7 @@ export interface ReviewRevision {
 }
 
 export interface InvoiceReview {
+  tableRecovery?: ExtractionSnapshot['tableRecovery'];
   revision: number;
   status: ReviewStatus;
   guidance: { currencyUnresolved: boolean; grandTotalMissing: boolean; missingAnalysisFields: string[] };

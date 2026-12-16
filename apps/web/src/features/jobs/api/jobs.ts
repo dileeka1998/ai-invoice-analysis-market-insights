@@ -1,8 +1,9 @@
 import { request } from '../../../shared/api/client';
 
-export type Pipeline = 'ocr-rules' | 'layoutlmv3' | 'ensemble';
+export type Pipeline = 'ocr-rules' | 'layoutlmv3' | 'ensemble' | 'ensemble-plus';
 export const pipelineNames: Record<Pipeline, string> = {
   'ocr-rules': 'OCR + rules', layoutlmv3: 'LayoutLMv3', ensemble: 'LayoutLMv3 + RoBERTa',
+  'ensemble-plus': 'LayoutLMv3 + RoBERTa · Enhanced',
 };
 export interface Capabilities {
   pipelines: Pipeline[];
@@ -41,12 +42,13 @@ export interface ExtractedField {
 export interface ExtractedLineItem {
   id: number;
   fields: ExtractedField[];
-  provenance?: 'pdf_text' | 'image_ocr_retry';
+  provenance?: 'pdf_text' | 'image_ocr_retry' | 'ensemble_table';
 }
 
 export interface Metrics { elapsedMs: number; peakRssBytes: number }
 
 export interface ExtractionSnapshot {
+  tableRecovery?: 'recovered' | 'conflict' | 'unchanged' | 'unavailable' | 'total-mismatch';
   jobId: string;
   pipeline?: Pipeline;
   metrics?: Metrics;

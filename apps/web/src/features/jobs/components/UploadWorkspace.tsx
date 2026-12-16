@@ -239,10 +239,13 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
         </select>
         {capabilities.canCompare && <label className="compare-option">
           <input type="checkbox" checked={compare} disabled={busy}
-            onChange={event => changeOptions(pipeline, event.target.checked)} /> Compare all three methods
+            onChange={event => changeOptions(pipeline, event.target.checked)} />
+          {pipeline === 'ensemble-plus' ? 'Compare all four methods' : 'Compare all three methods'}
         </label>}
-        {compare && <small>One upload, three original results. Only {pipelineNames[pipeline]} enters review.</small>}
-        {(pipeline === 'ensemble' || compare) && <small>The ensemble predicts line items. Rules extract invoice headers.</small>}
+        {compare && <small>Only {pipelineNames[pipeline]} enters review. The comparison keeps the original results.</small>}
+        {pipeline === 'ensemble-plus' ? <small>Retries missing cells in numbered tables on single-page invoices.
+          Check recovered text against the original. Headers use rules.</small> :
+          (pipeline === 'ensemble' || compare) && <small>The ensemble predicts line items. Rules extract invoice headers.</small>}
       </div>}
       <button className="primary" type="submit" disabled={updating || !pipeline}>Upload and queue</button>
       {busy && <progress aria-label="Uploading invoice" />}

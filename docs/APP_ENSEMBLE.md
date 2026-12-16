@@ -1,6 +1,6 @@
 # APP-06 live extraction comparison
 
-Use **Uploads** to choose a method for review. In a fully configured worker, **Compare all three methods** displays the originals side by side under the selected job. One upload creates one review. A reviewer can correct and verify only the method selected when uploading. To review another method, submit a separate job.
+Use **Uploads** to choose a method for review. With a standalone checkpoint, **Compare all three methods** displays OCR + rules, the fine-tuned LayoutLMv3 and the frozen ensemble side by side. Selecting **LayoutLMv3 + RoBERTa · Enhanced** changes the checkbox to **Compare all four methods** and adds the recovered result alongside those three. Each upload creates one review. To review another method, submit a separate job.
 
 ## Start a local demo
 
@@ -28,8 +28,8 @@ Wait for the worker to report `Extraction pipeline: ensemble`. The API and web s
 | --- | --- |
 | `ocr-rules` (default) | OCR + rules |
 | `layoutlmv3` with a checkpoint | OCR + rules or the local fine-tuned LayoutLMv3 |
-| `ensemble` without a standalone checkpoint | OCR + rules or the ensemble |
-| `ensemble` with a standalone checkpoint | All three methods and optional comparison |
+| `ensemble` without a standalone checkpoint | OCR + rules, original ensemble or Enhanced |
+| `ensemble` with a standalone checkpoint | All four choices and optional comparison |
 
 Recreate the API and worker together after a configuration change. The API runs an additive migration on startup. Older records remain readable. A legacy queued job with no recorded method uses the worker default. A job that explicitly requests a missing pipeline fails without substitution.
 
@@ -40,6 +40,28 @@ Recreate the API and worker together after a configuration change. The API runs 
 3. Open **Review invoice**. Check the highlighted source for a description or quantity. Correct a value, save it, verify the invoice and open it again.
 4. Confirm the comparison still contains the original predictions. Only the selected record receives review revisions. The same extraction can also be run alone with comparison disabled.
 5. Use Bob's test account to confirm Alice's uploads are absent. No model or external API key is needed for layout generation during this walkthrough.
+
+## Phase 1.1 — Enhanced table recovery
+
+Keep `EXTRACTION_PIPELINE=ensemble`. Enhanced is a per-upload choice (`X-Extraction-Pipeline: ensemble-plus`) on that worker. It uses the same frozen models and weights. Existing uploads keep their original extraction and edits. Re-upload the same file with Enhanced selected to compare it with a previous result.
+
+1. Check the selected method and the recovery note in **Extracted invoice**. Use comparison to inspect the frozen ensemble next to Enhanced.
+2. Open **Review invoice**. Select a recovered description, quantity and row total. Check the highlighted boxes against the printed row. A correct multiplication can still accompany an OCR spelling error.
+3. Check the printed invoice total, tax, discounts and any missing rows before verification. Confirm date and currency separately. This step never infers currency, dates or missing amounts from arithmetic.
+
+### When recovery runs
+
+The retry targets incomplete single-page invoices. The worker tries a second Tesseract segmentation mode to locate one table with a reference column, description, quantity, unit price and line total. It requires at least three consecutive printed row IDs with regular spacing. It skips multi-page uploads, tables with ambiguous boundaries and records where every detected row already has all four core fields. A complete-looking extraction can still have missed a row.
+
+The worker assigns words by column and printed row position. It rereads description and quantity columns, joins wrapped lines and reuses the original OCR for prices and amounts. A single LayoutLMv3 numeric prediction scoring at least 0.99 can supply a cell if its box fits inside that row and column. A disagreement with a readable numeric cell, an incomplete row or a quantity × price discrepancy greater than 0.01 keeps the original ensemble rows. Recovery uses a separate time budget of up to 20 seconds within the existing job deadline.
+
+Accepted rows have source boxes and a **Recovered table row** label. A different existing grand total triggers a warning and stays unchanged. If the total is missing, the worker tries contrast normalization and requires a unique printed **Total** beneath the table matching the row sum. A missing or ambiguous footer stays empty. A successful table check does not establish transcription accuracy.
+
+### Interpreting comparisons
+
+The original ensemble runs once. Its raw predictions remain in `extraction_predictions.result`. The Enhanced review record carries `pipeline=ensemble-plus` and a `tableRecovery` status. With comparison enabled, the original ensemble snapshot is available alongside the Enhanced snapshot. Their times overlap because Enhanced includes that same inference plus recovery. Do not add the two times together.
+
+The original application failure involved missing one-digit quantities, descriptions split across rows and amounts classified as codes. On a read-only replay of that one four-row upload, Enhanced recovered the four quantities, four prices, four line totals and a matching printed grand total. All four descriptions had text, with some character recognition errors. This is a development check on a known failure. Evaluate on additional independently labelled layouts before reporting a general accuracy gain. The DocILE scoring scripts and frozen research thresholds are unchanged.
 
 ## How the pipeline works
 
