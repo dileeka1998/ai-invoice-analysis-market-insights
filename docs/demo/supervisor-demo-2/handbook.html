@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supervisor handbook · Invoice line items</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:6rem}body{margin:0;background:#f4f7fa;color:#1e3548;font:17px/1.62 "Segoe UI",Arial,sans-serif}
+a{color:#006d66;text-underline-offset:3px}a:hover{color:#0a4182}
+nav{position:sticky;z-index:1;top:0;background:#102d43;color:#fff}
+nav div{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap;max-width:1040px;margin:auto;padding:16px 20px}
+nav a,button{color:#e2faf6;font:600 15px "Segoe UI",sans-serif;text-decoration:none}nav a:hover{color:#fff;text-decoration:underline}
+nav a:first-child{margin-right:auto;color:#92e5d4}button{background:none;border:1px solid #86bcbf;padding:.35em 1em;border-radius:5px;cursor:pointer}
+article{max-width:1000px;margin:32px auto;background:white;border:1px solid #dee7ef;border-radius:15px;padding:clamp(20px,5vw,60px)}
+small{font-size:13px;color:#007970;letter-spacing:.12em;font-weight:700}
+h1,h2,h3{color:#102d43;line-height:1.2;letter-spacing:-.025em}h1{font-size:clamp(29px,4vw,40px);margin:.4em 0 .65em}h2{font-size:26px;margin-top:1.7em;padding-top:1em;border-top:1px solid #dae3ec}h3{font-size:21px;margin-top:1.6em}
+blockquote{background:#e6f6f1;border-left:4px solid #188574;margin:1em 0;padding:.4em 1.2em;font-size:18px}
+.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.91em;font-variant-numeric:tabular-nums}td,th{padding:10px;text-align:left;border-bottom:1px solid #dce7ef;vertical-align:top}th{background:#163a51;color:white}tr:nth-child(even){background:#f0f6f8}
+li+li{margin-top:.4em}pre{padding:16px;background:#edf3f7;border-radius:6px;overflow:auto}code{font: .89em/1.5 Consolas,monospace}p,td{overflow-wrap:anywhere}
+@media(max-width:740px){nav{position:static}nav div{gap:.8rem}article{margin:12px 0}body{font-size:16px}}
+@page{size:A4;margin:17mm}
+@media print{body{font-size:10.5pt;background:white}nav{display:none}article{padding:0;margin:0;border:none;break-before:page}article:first-child{break-before:auto}h1{font-size:22pt}h2{font-size:16pt}h3{font-size:13pt}blockquote{font-size:11pt}h1,h2,h3,small{break-after:avoid}tr,pre,blockquote{break-inside:avoid}.table{overflow:visible}th{color:#102d43;border-top:1px solid #102d43}th,td{padding:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{text-decoration:none}}
+</style></head>
+<body><nav><div><a href="index.html">← Open demo</a><a href="#walkthrough">Walkthrough</a><a href="#research">Methods</a><a href="#evidence">Evidence</a><button onclick="window.print()">Print</button></div></nav>
+<main><article id="walkthrough"><small>DOCILE &nbsp; / &nbsp; SUPERVISOR HANDBOOK &nbsp; / &nbsp; 01</small><h1 id="supervisor-demo-2-invoice-line-item-recognition">Supervisor demo 2 · Invoice line item recognition</h1>
+<p><strong><a href="index.html">Open the offline demo</a></strong> by double-clicking <code>index.html</code> in File Explorer. A fresh checkout shows interactive aggregate scores, a fictional row exercise and prediction counts. The RRC and publication links need internet access. No login, model download or submission is required for the demonstration.</p>
+<p><strong>Local research copy only.</strong> The prediction maps use <code>live-data.js</code> beside the page. Links under <code>predictions/</code> and <code>evidence/</code> and the verification commands require the private files. In a checkout, use <strong>Prediction summary</strong> during the two inspection steps and the handbook’s evidence tables in place of the private records.</p>
+<p><a href="#research">Research guide</a> · <a href="#evidence">Evidence and methods</a> · <a href="evidence/02-ensemble/portal-140390.png">Portal screenshot</a> · <a href="evidence/checksums.sha256">File checksums</a></p>
+<h2 id="the-30-second-answer">The 30-second answer</h2>
+<blockquote>
+<p>On layouts with no labelled training or validation examples, our OCR and rules pipeline scored 7.17% line item F1. Our historical 600-update LayoutLMv3 pipeline scored 29.96% with the same four output categories. A separate ensemble using two frozen organizer models scored 65.73% across a broader field set. Its full blind test F1 was 72.16%. The ensemble changes several parts of the pipeline, so we cannot attribute the whole difference to fine-tuning.</p>
+</blockquote>
+<p>For a rounded headline say <strong>7%, 30% and 66% on unseen layouts</strong>. If the supervisor asks about 73%, explain that <strong>73.41% was the earlier ensemble control on validation</strong>. Its test file is included but has no recorded portal score. The 600-update result is useful for this project’s history. Its Microsoft pretraining is excluded under DocILE’s benchmark rules.</p>
+<h2 id="choose-one-row-before-comparing">Choose one row before comparing</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>RRC test group</th>
+<th style="text-align: right;">OCR + rules</th>
+<th style="text-align: right;">LayoutLMv3, 600 updates</th>
+<th style="text-align: right;">Final ensemble</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Zero-shot F1</strong></td>
+<td style="text-align: right;"><strong>7.17%</strong></td>
+<td style="text-align: right;"><strong>29.96%</strong></td>
+<td style="text-align: right;"><strong>65.73%</strong></td>
+</tr>
+<tr>
+<td>Full test F1</td>
+<td style="text-align: right;">11.30%</td>
+<td style="text-align: right;">31.04%</td>
+<td style="text-align: right;">72.16%</td>
+</tr>
+<tr>
+<td>Few-shot F1</td>
+<td style="text-align: right;">5.33%</td>
+<td style="text-align: right;">30.37%</td>
+<td style="text-align: right;">57.48%</td>
+</tr>
+<tr>
+<td>Many-shot F1</td>
+<td style="text-align: right;">14.25%</td>
+<td style="text-align: right;">31.72%</td>
+<td style="text-align: right;">78.14%</td>
+</tr>
+<tr>
+<td>Distinct field types emitted over the full test</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">17</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are micro-F1 scores for localizing and grouping line item fields. The percentages cannot tell us how many invoices were perfect. The first two columns are the matched prediction-scope comparison. The third is the broader system result.</p>
+<h2 id="five-minute-live-walkthrough">Five-minute live walkthrough</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>What to show</th>
+<th>What to say</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0:00–0:45</td>
+<td><strong>How it works</strong> → fictional invoice</td>
+<td>OCR reads “9.00” and its location. Extraction assigns it to the notebook row as its amount. Swap the amounts to show why correct words alone are insufficient.</td>
+</tr>
+<tr>
+<td>0:45–1:30</td>
+<td>Three method cards</td>
+<td>The rules read aligned headings. Our first trained model learns word labels using page layout. The final system uses frozen organizer models and agreement at prediction time.</td>
+</tr>
+<tr>
+<td>1:30–2:15</td>
+<td><strong>Results</strong> → Zero-shot, then Full test</td>
+<td>Read one row at a time. The four-field model gained 22.79 percentage points on unseen layouts. Mention external pretraining and the ensemble’s broader output scope.</td>
+</tr>
+<tr>
+<td>2:15–3:15</td>
+<td><strong>Inspect predictions</strong> → All three · 008</td>
+<td>The first page has 4, 17 and 10 fields respectively. More predictions can include more mistakes. Hover over a box to see its field type and predicted row.</td>
+</tr>
+<tr>
+<td>3:15–4:00</td>
+<td><strong>Date split · 035</strong> → toggle SPOTS and priced</td>
+<td>The control has 62 fields across two pages. The final variant has 71. It separates nine pairs of dates. The display filter restricts visible categories only. It never rescores the test.</td>
+</tr>
+<tr>
+<td>4:00–5:00</td>
+<td><strong>Evidence</strong> → portal screenshot, records, verification</td>
+<td>Show evidence for each score, run the local check below, then explain the limits of hidden test labels, text accuracy and timing.</td>
+</tr>
+</tbody>
+</table></div>
+<p>008 and 035 are one-based positions after sorting the same 1,000 document IDs. They were selected to illustrate behavior. We do not know their individual test grades or official shot groups. The diagrams use rounded coordinates in a common page frame. They are a replay of saved outputs, with no PDF images, transcription text or fresh model inference.</p>
+<h2 id="which-json-goes-with-which-result">Which JSON goes with which result?</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Folder and prediction file</th>
+<th>Use during the meeting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="predictions/01-ocr-rules/rules-lir.json">01 · rules-lir.json</a></td>
+<td>Historical reference. 2,289 fields. The private entry was removed after recording the result.</td>
+</tr>
+<tr>
+<td><a href="predictions/02-layoutlmv3-600/layoutlmv3-lir.json">02 · layoutlmv3-lir.json</a></td>
+<td>Original 600-update model. 26,181 fields. The 31.26% follow-up used another pipeline.</td>
+</tr>
+<tr>
+<td><a href="predictions/03-ensemble-spots/ensemble-spots-lir.json">03 · ensemble-spots-lir.json</a></td>
+<td>Control with SPOTS splitting. 21,675 fields. No test F1 recorded.</td>
+</tr>
+<tr>
+<td><a href="predictions/04-ensemble-priced/ensemble-priced-lir.json">04 · ensemble-priced-lir.json</a></td>
+<td>Final candidate with guarded date splitting. 21,744 fields. Matches the described method for the recorded 72.16% full and 65.73% zero-shot result.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The portal method description identifies the correction. Its submitted bytes have not been independently retrieved for comparison with 04. The verifier matches <strong>each local copy</strong> to its frozen local export. Avoid re-uploading a file, deleting an entry or changing visibility for this demonstration.</p>
+<h2 id="live-verification">Live verification</h2>
+<p>Open PowerShell at the project repository root. The first command only reads the package and uses standard Python. The second checks the local dataset archives as well. The last independently scores the saved validation predictions using the local DocILE environment. Run one command at a time.</p>
+<pre><code class="language-powershell">$demo = &quot;.\docs\demo\supervisor-demo-2&quot;
+Invoke-Item &quot;$demo\index.html&quot;
+python -B &quot;$demo\verify_demo.py&quot;
+</code></pre>
+<pre><code class="language-powershell">.\.venv-data05\Scripts\python.exe -B &quot;$demo\verify_demo.py&quot; --archives
+.\.venv-data05\Scripts\python.exe -B &quot;$demo\verify_demo.py&quot; --score-validation
+</code></pre>
+<p>The archive check should show 5,180 train, 500 validation and 1,000 test IDs with no intersections. The validation replay should show <strong>7,694 TP, 1,972 FP, 2,949 FN and 75.7694% F1</strong>. The server holds the blind test labels. A local checksum confirms file identity and cannot recreate an official test score.</p>
+<p><strong>Private handling.</strong> Keep this folder local. The prediction and evidence folders and viewer data are excluded from Git. Copy the whole directory locally for a backup. A Git checkout alone will omit private assets. The private ensemble page displayed an expiry of <strong>16 January 2027</strong>. Retain the included screenshot and score records under the applicable research and data-use permissions.</p>
+</article><article id="research"><small>DOCILE &nbsp; / &nbsp; SUPERVISOR HANDBOOK &nbsp; / &nbsp; 02</small><h1 id="research-guide-extracting-invoice-line-items">Research guide · Extracting invoice line items</h1>
+<p><a href="index.html">Start the demo</a> · <a href="#walkthrough">Five-minute walkthrough</a> · <a href="#evidence">Evidence, sources and checks</a></p>
+<h2 id="the-question-and-the-unit-of-analysis">1. The question and the unit of analysis</h2>
+<p><strong>To what extent does a layout-aware deep-learning approach improve invoice field and line-item extraction across varied layouts compared with an OCR/rule-based baseline, and what processing-efficiency trade-offs arise?</strong></p>
+<p>An invoice has information about the whole document and information repeated for each purchase. A document number or an amount due is a header field. A description, quantity, unit price and row amount belong together as a line item. In DocILE, Key Information Localization and Extraction (KILE, Task 1) covers document fields. Line Item Recognition (LIR, Task 2) also requires grouping fields into rows. The four prediction files in this package address <strong>Task 2</strong>. They do not settle every part of the research question.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Evidence we can defend</th>
+<th>Remaining work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RQ1. How accurate is extraction across layouts?</td>
+<td>Blind-test LIR F1 and average precision for each layout group. The ensemble reached 65.73% F1 on zero-shot layouts and 78.14% on many-shot layouts.</td>
+<td>Evaluate final header extraction separately. Study errors on labelled documents from the target business population.</td>
+</tr>
+<tr>
+<td>RQ2. How does it compare with rules?</td>
+<td>Two historical systems predicted the same four types. Compare the wider ensemble separately. Local labelled studies supply precision, recall and some exact-text measurements.</td>
+<td>Score all three on identical fields, documents, labels and text conventions. Report missing values explicitly.</td>
+</tr>
+<tr>
+<td>RQ3. What does it cost?</td>
+<td>The two original exports have timing records. A separate controlled study measured latency and memory.</td>
+<td>Measure both ensemble model passes, OCR, preprocessing, post-processing and memory together on the same hardware.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-traditional-ocr-does">2. What traditional OCR does</h2>
+<p><strong>Optical character recognition</strong> detects text on a page and recognizes characters. A typical engine returns words, confidence estimates and rectangles around the words. In everyday use this can include image cleanup, text detection, line segmentation and recognition. Modern OCR engines can themselves use neural networks. Here “traditional OCR + rules” describes the <strong>decision logic after OCR</strong>.</p>
+<p>For example, take this fictional invoice.</p>
+<pre><code class="language-text">DESCRIPTION       QTY    UNIT PRICE    AMOUNT
+Notebook           2          4.50      9.00
+Folder             1          6.00      6.00
+</code></pre>
+<p>OCR can find two occurrences of “6.00”. The left occurrence is a unit price. The right occurrence is the amount for the folder row. The same string can have different roles and locations. A system can transcribe both perfectly and still fail LIR if it switches their labels or rows.</p>
+<p>The DocILE runs used <strong>the benchmark's cached OCR</strong>. The separate application upload demo uses Tesseract and has additional recovery options. Quoting the blind-test results as a Tesseract accuracy measurement would misdescribe this experiment. The trained models add information and computation beyond the shared OCR source. In particular, LayoutLMv3 reads page images. Some stages use boxes snapped to the printed text.</p>
+<h2 id="method-01-why-ocr-rules-is-our-baseline">3. Method 01 · Why OCR + rules is our baseline</h2>
+<p>A baseline is a fixed reference procedure against which we measure the benefit and cost of a change. We chose a heading-and-column parser because invoice tables often repeat a small set of visual conventions. It requires no task-specific optimization, can run on a CPU and produces decisions that a reviewer can trace back to headings and word boxes.</p>
+<ol>
+<li>Sort OCR words into visual lines using vertical centers and word heights. Sort each line from left to right.</li>
+<li>Match heading phrases such as “quantity” or “unit price” and estimate column boundaries. Reject weak header candidates.</li>
+<li>Assign words to cells, look for a valid numeric quantity, and keep a nearby wrapped description when the geometry supports it. Stop at totals or large gaps.</li>
+<li>Emit each recognized field with its page, box, type and row ID. The chosen types are <strong>description, quantity, gross unit price and gross amount</strong>. Explicit net and tax columns are excluded. An ambiguous price heading can still be mistaken for a gross price.</li>
+</ol>
+<p><strong>Why the comparison is useful.</strong> The original pair used the same official test IDs, cached OCR source, four submitted types, text omission and evaluator. The extractor has explicit implementation rules, development tests and a frozen configuration. All 1,000 attempts completed, including documents with empty predictions. Removing difficult empty cases would distort the comparison.</p>
+<p><strong>Why the score is low.</strong> The rules returned no LIR predictions on 819 of 1,000 documents. Unfamiliar headings, continuation pages and misaligned columns can prevent table detection. On a separate 490-document eligible tuning set, precision was about 49.2% and recall about 5.2%. That pattern supports a coverage problem. We cannot infer how many blind-test empty documents contained target fields. The 7.17% zero-shot F1 characterizes this specific parser and field scope. It is not a universal OCR performance figure or a limit on commercial products.</p>
+<h2 id="method-02-fine-tuning-layoutlmv3">4. Method 02 · Fine-tuning LayoutLMv3</h2>
+<p>LayoutLMv3 is a pretrained document transformer. It uses text, two-dimensional word positions and visual page information to learn context. A number below “QTY” and the same number beside “Invoice No.” can therefore receive different labels. <strong>Fine-tuning</strong> updates model parameters using examples with known answers. An optimizer update is one parameter adjustment. An epoch is a pass over an entire training set.</p>
+<p>The project initialized a Microsoft LayoutLMv3 base model and trained field-specific tags for six header and four line-item types. The first word of a field receives a Begin tag, continuing words receive Inside, and unrelated words receive Outside. At inference the pipeline joins words into spans, reconciles overlapping windows, removes duplicate predictions and groups fields into rows. Only the four line-item types went into this Task 2 file.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Training or selection choice</th>
+<th>Recorded configuration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Optimization</td>
+<td>CPU, AdamW, batch size 1, learning rate 0.00005, gradient clipping 1.0, seed 20261208</td>
+</tr>
+<tr>
+<td>Fitting</td>
+<td>Eligible single-page fitting invoices within the token limit. The selected run completed 600 updates in about 30.4 minutes.</td>
+</tr>
+<tr>
+<td>Inference</td>
+<td>Maximum 512 tokens per window with 64-token overlap. The selected LIR cutoff was 0.0.</td>
+</tr>
+<tr>
+<td>Selection</td>
+<td>Compare the same 527 local tuning documents, of which 490 had relevant LIR gold fields. Maximize development LIR micro-F1, breaking ties in favor of fewer updates.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Updates</th>
+<th style="text-align: right;">Local tuning precision</th>
+<th style="text-align: right;">Recall</th>
+<th style="text-align: right;">F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">300</td>
+<td style="text-align: right;">23.47%</td>
+<td style="text-align: right;">42.88%</td>
+<td style="text-align: right;">30.34%</td>
+</tr>
+<tr>
+<td style="text-align: right;"><strong>600</strong></td>
+<td style="text-align: right;"><strong>30.23%</strong></td>
+<td style="text-align: right;"><strong>62.45%</strong></td>
+<td style="text-align: right;"><strong>40.74%</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">1,200</td>
+<td style="text-align: right;">25.61%</td>
+<td style="text-align: right;">63.82%</td>
+<td style="text-align: right;">36.55%</td>
+</tr>
+</tbody>
+</table></div>
+<p>More training increased recall slightly at 1,200 updates but introduced enough extra predictions to lower F1. This was the reason for selecting 600 updates before the blind export. The recorded full-test and zero-shot scores for this version were 31.04% and 29.96%. A later amount-recovery experiment scored 31.26% overall and is excluded from this comparison.</p>
+<p><strong>Important eligibility finding.</strong> The <a href="evidence/01-original/candidate-600.json">saved selection</a> identifies <code>microsoft/layoutlmv3-base</code>. Its external document pretraining used IIT-CDIP, which <a href="https://arxiv.org/pdf/2302.05658#page=14">the DocILE paper explicitly excludes in Table 3</a>. The <a href="https://docile.rossum.ai/static/docile_rules_and_prize_eligibility.pdf">benchmark rules</a> prohibit models trained on external document datasets. The score records what RRC returned. Label it <strong>historical research result, excluded pretraining</strong>, and avoid claiming a compliant leaderboard result. A possible pretraining-source overlap cannot be ruled out by checking the DocILE split IDs. No specific duplicated invoice is established by this fact.</p>
+<p>The project also records a separate controlled 300-update experiment using organizer DocILE-only initializations. On the full test the unsupervised and synthetic-pretrained pipelines scored 15.25% and 25.73%. These <a href="../../DOCILE_SYNTHETIC_PRETRAINING.md">separate runs</a> provide context for pretraining. Their zero-shot figures are unrecorded in this demo. A clean follow-up would repeat the same four-field selection and evaluation using eligible weights throughout.</p>
+<h2 id="method-03-confidence-aware-prediction-level-ensemble">5. Method 03 · Confidence-aware prediction-level ensemble</h2>
+<p>This method uses the organizers’ final RoBERTa-base and LayoutLMv3 checkpoints with synthetic pretraining. The saved directories end in <strong>316500</strong> and <strong>315750</strong> respectively. Those suffixes identify releases. The project did not train those models for that many updates. The organizer LayoutLMv3 starts from the DocILE-pretrained model and is different from our 600-update checkpoint.</p>
+<p><strong>Why combine them?</strong> On the 500 validation documents RoBERTa was the stronger single extractor. The models made partly different errors. Agreement offered a way to rescue uncertain predictions while discarding some spurious ones. Both models remain frozen. No RoBERTa outputs were used to update LayoutLMv3 weights.</p>
+<ol>
+<li>RoBERTa supplies field candidates and line-item IDs. Its DocILE implementation uses text and spatial features. LayoutLMv3 supplies a second prediction set from text, spatial and visual information.</li>
+<li>Apply guarded description joins and remove likely schedule dates below invoice totals. The date rule looks for a repeated date/time pattern and protects pages with priced lines. It does not simply delete dates.</li>
+<li>Keep each cleaned RoBERTa field with score at least 0.99. If the score is lower, keep the field only when LayoutLMv3 agrees on type, page and the same nonempty set of OCR character centers. The model score is a decision threshold, with no guarantee of 99% correctness.</li>
+<li>In both file 03 and file 04, separate an integer and a SPOTS suffix into quantity and unit fields, estimating the boundary by character count. This is a narrow adaptation of the <a href="https://github.com/SPRATeam-USTC/DocILE-Competition/blob/main/LIR/post_process/process_result_new.py#L154-L179">USTC-iFLYTEK post-processing rule</a>.</li>
+<li>Only in file 04, split two stacked dates when two distinct OCR words account for the full predicted region and the same row has a unit price and an amount. Preserve the row and page. The system never selects a rule by test layout ID.</li>
+</ol>
+<p><strong>Example.</strong> A field with score 0.97 would disappear under confidence filtering alone. It survives if both models place a quantity over the same OCR characters on the same page. An overlapping prediction labelled as a unit price does not count as agreement. LayoutLMv3 alone cannot introduce an unrelated new candidate.</p>
+<h3 id="which-changes-helped">Which changes helped?</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Validation experiment</th>
+<th style="text-align: right;">All 500 F1</th>
+<th style="text-align: right;">Local unseen 124 F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw RoBERTa</td>
+<td style="text-align: right;">70.12%</td>
+<td style="text-align: right;">46.47%</td>
+</tr>
+<tr>
+<td>Confidence only, same final corrections</td>
+<td style="text-align: right;">74.07%</td>
+<td style="text-align: right;">47.96%</td>
+</tr>
+<tr>
+<td>All cleaned RoBERTa fields, same final corrections</td>
+<td style="text-align: right;">74.57%</td>
+<td style="text-align: right;">48.10%</td>
+</tr>
+<tr>
+<td>Ensemble without SPOTS or date splitting</td>
+<td style="text-align: right;">71.73%</td>
+<td style="text-align: right;">49.80%</td>
+</tr>
+<tr>
+<td>Ensemble with SPOTS, file 03 recipe</td>
+<td style="text-align: right;">73.41%</td>
+<td style="text-align: right;">49.80%</td>
+</tr>
+<tr>
+<td><strong>Ensemble with SPOTS and guarded date splitting, file 04 recipe</strong></td>
+<td style="text-align: right;"><strong>75.77%</strong></td>
+<td style="text-align: right;"><strong>49.80%</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Holding the 0.99 cutoff and final corrections fixed, adding the agreement exception gave <strong>+1.70 percentage points overall and +1.84 on the local unseen group</strong>. The unseen paired 95% layout bootstrap interval was +0.68 to +3.25 points across 10,000 resamples. These are exploratory estimates after repeated use of validation data. The portal test pair changes the date rule only. It cannot isolate the official impact of LayoutLMv3 agreement.</p>
+<p>All 113 SPOTS splits came from 16 validation documents in familiar layout 930. All 149 guarded date splits came from 17 documents in that same layout. Excluding layout 930 left both date variants at 73.63%. The blind test files differ in just ten documents and 69 date fields. Whether those fields improved blind F1 is unknown without a separate score for file 03.</p>
+<h3 id="what-did-we-reject">What did we reject?</h3>
+<p>A broader unit vocabulary split 28 quantities that should have remained intact and reduced validation F1 from 73.41% to 73.03%. A learned row classifier yielded 73.33%. The weekday extension lifted the local unseen result to 50.33%, concentrated in three documents from one layout, and reduced overall F1 to 73.35%. These were excluded. A previous targeted fine-tuning trial also missed its development criteria. Report these outcomes to show how the final decisions were made.</p>
+<h2 id="what-to-conclude">6. What to conclude</h2>
+<p>The comparison supports a practical benefit from layout-aware extraction on this blind test. The strongest result belongs to the complete ensemble. The four-field comparison measures a change of pipeline, including access to images, external pretraining and the grouping implementation. A causal claim about fine-tuning alone would require a matched control with the same architecture, permitted initialization, fields and post-processing. Different output scopes and the historical pretraining restriction limit any numerical three-way ranking.</p>
+<p>The research still needs matched text, header and end-to-end cost measurements. A sensible next experiment would score all three systems on fresh labelled invoices under one four-field protocol, preserving text and timing each stage. Retain a separate broader LIR result for the system’s actual coverage. Use any new blind evaluation only under the benchmark rules.</p>
+</article><article id="evidence"><small>DOCILE &nbsp; / &nbsp; SUPERVISOR HANDBOOK &nbsp; / &nbsp; 03</small><h1 id="evidence-scoring-and-questions-a-supervisor-may-ask">Evidence, scoring and questions a supervisor may ask</h1>
+<p><a href="#walkthrough">Walkthrough</a> · <a href="#research">Methods</a> · <a href="index.html#results">Offline results</a> · <a href="index.html#viewer">Prediction maps</a></p>
+<h2 id="how-trustworthy-is-docile">How trustworthy is DocILE?</h2>
+<p>DocILE is the Document Information Localization and Extraction benchmark used at ICDAR and CLEF 2023. The <a href="https://arxiv.org/pdf/2302.05658#page=6">dataset paper, sections 3.1–3.5</a> describes its construction. It includes business documents from the UCSF Industry Documents Library and US broadcast Public Inspection Files. The labelled sample is about 46.3% UCSF and 53.7% PIF. It contains varied document styles and business forms, including invoices and orders. Calling every test item a typical retail invoice would overstate representativeness.</p>
+<p><strong>What was checked by people?</strong> Human annotation covers page, box, type and text, plus row IDs for LIR. The paper reports roughly 2,500 hours including verification for 6,680 documents. Annotation guidelines resolve issues such as duplicate tables. A field may span lines or part of a word. Annotation mistakes, OCR errors and ambiguous layouts remain possible. We have no measured “dataset accuracy percentage.” A documented process and an independent evaluator support trust without guaranteeing error-free labels.</p>
+<p><strong>What was checked here?</strong> We read the local split indexes and verified 5,180 training, 500 validation and 1,000 test document IDs, with zero pairwise ID intersections. Both ZIP fingerprints match the run records. Every test ID has a PDF, cached OCR and a metadata-only annotation file. Every copied prediction file has exactly that ID set. These checks catch missing or mixed inputs. They cannot rule out all visually similar pages, prior exposure through other corpora or mistakes in annotations. The test PDF and OCR files remain outside this package.</p>
+<p><strong>Why more than one split?</strong> Training supplies examples to fit models. Validation supports selection and error analysis. Repeated decisions on it create optimism. Test annotation fields are withheld and scored by the <a href="https://rrc.cvc.uab.es/?ch=26&amp;com=tasks">RRC evaluator</a>. Earlier portal submissions exposed aggregate scores. The test labels remained hidden, but earlier scores may have influenced later research decisions.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Population</th>
+<th>What defines it</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Official full test</td>
+<td>All 1,000 test documents</td>
+<td>Pooled field and row performance across layouts</td>
+</tr>
+<tr>
+<td>Official zero-shot</td>
+<td>No labelled train or validation documents in the test layout cluster</td>
+<td>Transfer to unseen layout families</td>
+</tr>
+<tr>
+<td>Official few-shot</td>
+<td>One to three labelled examples in that cluster</td>
+<td>Performance with limited layout exposure</td>
+</tr>
+<tr>
+<td>Official many-shot</td>
+<td>Four or more such examples</td>
+<td>Performance on familiar layouts</td>
+</tr>
+<tr>
+<td>Local validation</td>
+<td>500 labelled documents. 124 across 60 layouts were absent from training.</td>
+<td>Reproducible local experiments, including a 49.80% result on those 124</td>
+</tr>
+<tr>
+<td>Local strict subset</td>
+<td>108 of those 124 across 53 layouts after excluding linked training and reviewed components</td>
+<td>Sensitivity analysis, 46.92% final ensemble F1</td>
+</tr>
+<tr>
+<td>Project tuning</td>
+<td>527 local tuning documents, including 490 eligible for four-field LIR</td>
+<td>Selecting the historical training budget</td>
+</tr>
+<tr>
+<td>Earlier reserved study</td>
+<td>91 unseen-layout documents, including 83 eligible for four-field LIR</td>
+<td>Local paired estimates with restricted labels</td>
+</tr>
+</tbody>
+</table></div>
+<p>A shot is a labelled example of a layout family. It does not count examples of a particular word or the model’s total training set size. See <a href="https://ceur-ws.org/Vol-3497/paper-049.pdf">DocILE competition overview, sections 3 and 5</a> and <a href="../../DOCILE_MATCHED_EXPOSURE.md">the local strict-cohort definition</a>. A few-shot group can score below zero-shot because the groups contain different documents, layouts and field distributions. These group averages alone cannot establish the cause.</p>
+<h2 id="what-exactly-counts-as-correct">What exactly counts as correct?</h2>
+<p>A JSON file maps each test document ID to a list of predicted fields. An empty list keeps the document in the evaluation. A fictional record illustrates the format.</p>
+<pre><code class="language-json">{
+  &quot;example-document&quot;: [
+    {
+      &quot;fieldtype&quot;: &quot;line_item_quantity&quot;,
+      &quot;page&quot;: 0,
+      &quot;bbox&quot;: [0.42, 0.31, 0.46, 0.34],
+      &quot;line_item_id&quot;: 2,
+      &quot;score&quot;: 0.996,
+      &quot;use_only_for_ap&quot;: false
+    }
+  ]
+}
+</code></pre>
+<ul>
+<li>Page 0 means the first page. The four relative coordinates specify left, top, right and bottom. A predicted score is the model’s confidence signal.</li>
+<li>Line-item IDs group fields. A predicted row numbered 2 can match a reference row numbered 9. The evaluator pairs predicted and reference rows one-to-one to maximize matched fields. Numbers do not have to be identical across files.</li>
+<li>Within matched rows, page and field type must agree. The default evaluator compares the OCR pseudo-character centers covered by each box. It approximates character positions within OCR words. At the default threshold the covered center sets must match. The box coordinates need not be pixel-identical. The code handles intersecting boxes containing no centers as a special case.</li>
+<li>Unmatched predictions are false positives (FP). Missed reference fields are false negatives (FN). Correct, one-to-one matches are true positives (TP). Wrong rows, duplicate fields and extra characters inside a box can all reduce F1.</li>
+<li>Precision = TP / (TP + FP). Recall = TP / (TP + FN). Micro-F1 = 2TP / (2TP + FP + FN). The evaluator adds counts over all relevant fields before dividing. Large tables can have more influence than short ones. Full-test F1 is not the average of the three shot percentages.</li>
+<li>Average precision (AP) summarizes the precision-recall curve as predictions are ranked by confidence. AP is different from precision at a single cutoff. The exports contain no AP-only fields.</li>
+<li>The default LIR score targets location, class and row grouping. Optional transcription text was omitted in these exports. The displayed zero on “Check Text Extractions” is uninformative about OCR or field-value accuracy. Measure text separately using outputs that retain values.</li>
+</ul>
+<p><a href="https://github.com/rossumai/docile#predictions-format-and-running-evaluation">Prediction specification and scoring</a> · <a href="https://github.com/rossumai/docile/blob/45f1f00d184664e23b0fb657574ce07b2bfac065/docile/evaluation/pcc_field_matching.py">Field matching code</a> · <a href="https://github.com/rossumai/docile/blob/45f1f00d184664e23b0fb657574ce07b2bfac065/docile/evaluation/line_item_matching.py">Row matching code</a></p>
+<h3 id="recalculate-a-score-in-front-of-the-supervisor">Recalculate a score in front of the supervisor</h3>
+<p>For the guarded-date ensemble on <strong>validation</strong>, TP = 7,694, FP = 1,972 and FN = 2,949. The 10,643 reference fields equal TP + FN. Precision is 79.60%, recall 72.29% and F1 is <strong>15,388 / 20,309 = 75.7694%</strong>. The <a href="verify_demo.py">live verification script</a> can recompute this from the original cached validation predictions and the labelled archive. It does not retrain the model. Portal test counts are unavailable here. Test F1 cannot be recomputed from prediction JSONs alone.</p>
+<h3 id="why-the-four-field-comparison-matters">Why the four-field comparison matters</h3>
+<p>The portal evaluates the Task 2 label set even if a method predicts fewer categories. The historical four-field files contain description, quantity, gross unit price and gross amount. The final ensemble emits 17 distinct types across this test, including dates, codes and units. Its extra categories change possible recall and introduce new opportunities for false positives.</p>
+<p>On the 500 labelled validation documents, 6,336 of 10,643 gold fields belong to the original four types. If a hypothetical method predicted every one of these correctly with no extras, recall would be 59.53% and full-label F1 would be <strong>2 × 6,336 / (6,336 + 10,643) = 74.63%</strong>. This ceiling depends on the validation mix. It is neither the actual four-field score nor a test-set ceiling. Filtering just the prediction JSON is insufficient. A matched restricted evaluation must filter both predictions and reference fields, then redo row matching and metric computation on a common document set.</p>
+<h2 id="evidence-ledger">Evidence ledger</h2>
+<p>All percentages below are portal readings. The entries are private or historical. A portal reading alone is not proof of eligibility, peer review or independent replication.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Test group</th>
+<th style="text-align: right;">Rules F1</th>
+<th style="text-align: right;">Rules AP</th>
+<th style="text-align: right;">600 F1</th>
+<th style="text-align: right;">600 AP</th>
+<th style="text-align: right;">Final F1</th>
+<th style="text-align: right;">Final AP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full</td>
+<td style="text-align: right;">11.30</td>
+<td style="text-align: right;">4.08</td>
+<td style="text-align: right;">31.04</td>
+<td style="text-align: right;">14.02</td>
+<td style="text-align: right;">72.16</td>
+<td style="text-align: right;">59.11</td>
+</tr>
+<tr>
+<td>Zero-shot</td>
+<td style="text-align: right;">7.17</td>
+<td style="text-align: right;">2.81</td>
+<td style="text-align: right;">29.96</td>
+<td style="text-align: right;">12.80</td>
+<td style="text-align: right;">65.73</td>
+<td style="text-align: right;">53.54</td>
+</tr>
+<tr>
+<td>Few-shot</td>
+<td style="text-align: right;">5.33</td>
+<td style="text-align: right;">1.78</td>
+<td style="text-align: right;">30.37</td>
+<td style="text-align: right;">12.87</td>
+<td style="text-align: right;">57.48</td>
+<td style="text-align: right;">36.78</td>
+</tr>
+<tr>
+<td>Many-shot</td>
+<td style="text-align: right;">14.25</td>
+<td style="text-align: right;">5.25</td>
+<td style="text-align: right;">31.72</td>
+<td style="text-align: right;">14.97</td>
+<td style="text-align: right;">78.14</td>
+<td style="text-align: right;">66.47</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Primary evidence in this package</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rules result, 12 Dec 2026</td>
+<td><a href="evidence/01-original/rules-official-scores.json">Recorded portal scores</a> and <a href="evidence/01-original/summary.json">original export</a></td>
+<td>Entry 140269 was removed after recording. Its earlier download was verified against the submitted file. Reopening the historical URL may fail.</td>
+</tr>
+<tr>
+<td>LayoutLMv3 result, 12 Dec 2026</td>
+<td><a href="evidence/01-original/layoutlmv3-official-scores.json">Scores</a>, <a href="evidence/01-original/candidate-600.json">selection</a>, <a href="evidence/01-original/training.json">training record</a>, <a href="https://rrc.cvc.uab.es/?ch=26&amp;com=evaluation&amp;view=method_info&amp;task=2&amp;m=140270">method 140270</a></td>
+<td>A recorded score from a model with excluded external pretraining. The lock selects the 600-update version.</td>
+</tr>
+<tr>
+<td>Ensemble result, 16 Dec 2026</td>
+<td><a href="evidence/02-ensemble/portal-140390.png">Screenshot</a>, <a href="evidence/02-ensemble/ensemble-official-scores.json">score transcription</a>, <a href="https://rrc.cvc.uab.es/?ch=26&amp;com=evaluation&amp;view=method_info&amp;task=2&amp;m=140390">method 140390</a></td>
+<td>Values were read from the live chart's accessible labels. The screenshot shows bars. It is not the source of rounded visual estimates. The private page displayed expiry on 16 Jan 2027.</td>
+</tr>
+<tr>
+<td>Prediction identity</td>
+<td><a href="evidence/01-original/summary.json">Original summary</a>, <a href="evidence/02-ensemble/summary.json">ensemble summary</a>, <a href="evidence/02-ensemble/lock.json">input lock</a>, <a href="evidence/02-ensemble/layout-input-lock.json">prior LayoutLMv3 lock</a>, <a href="evidence/02-ensemble/layout-input-summary.json">prior summary</a></td>
+<td>Copied SHA-256 hashes agree with the original local run records. The final portal method describes the priced correction. We have no independent portal download hash for 04.</td>
+</tr>
+<tr>
+<td>Development evidence</td>
+<td><a href="evidence/02-ensemble/full-validation.json">Validation ablation</a> and <a href="evidence/02-ensemble/boundary-validation.json">date and row experiments</a></td>
+<td>Local RoBERTa inference matched released boxes and row groupings on 498/500 documents. The <a href="../../DOCILE_SYNTHETIC_PRETRAINING.md">organizer LayoutLMv3 reproduction</a> matched 496/500. Small numerical or grouping differences are possible.</td>
+</tr>
+<tr>
+<td>Paired controls</td>
+<td><a href="predictions/03-ensemble-spots/ensemble-spots-lir.json">03</a> and <a href="predictions/04-ensemble-priced/ensemble-priced-lir.json">04</a></td>
+<td>21,675 and 21,744 fields. Both left 85 documents empty. Only dates differ. Both have 14,245 predictions in the four common categories.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Can we say 58.56 points of improvement?</strong> Subtracting 7.17 from 65.73 gives a descriptive difference between complete systems under one portal metric. Their prediction scopes, trained components and post-processing differ. It does not estimate the effect of fine-tuning. The original four-field pair differs by <strong>22.79 points on zero-shot and 19.74 on the full test</strong>, subject to the pretraining caveat. The official aggregates here do not support a per-document confidence interval or a significance claim.</p>
+<h2 id="supporting-evidence-for-text-precision-recall-and-cost">Supporting evidence for text, precision, recall and cost</h2>
+<p>These figures help answer follow-up questions. Each line has its own population and measurement protocol.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Earlier local four-field study</th>
+<th style="text-align: right;">Rules</th>
+<th style="text-align: right;">LayoutLMv3 · 300</th>
+<th style="text-align: right;">LayoutLMv3 · 600 replay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unseen LIR documents</td>
+<td style="text-align: right;">83</td>
+<td style="text-align: right;">83</td>
+<td style="text-align: right;">83</td>
+</tr>
+<tr>
+<td>Precision</td>
+<td style="text-align: right;">63.08%</td>
+<td style="text-align: right;">26.48%</td>
+<td style="text-align: right;">27.89%</td>
+</tr>
+<tr>
+<td>Recall</td>
+<td style="text-align: right;">24.18%</td>
+<td style="text-align: right;">47.80%</td>
+<td style="text-align: right;">51.65%</td>
+</tr>
+<tr>
+<td>Micro-F1</td>
+<td style="text-align: right;">34.96%</td>
+<td style="text-align: right;">34.08%</td>
+<td style="text-align: right;">36.22%</td>
+</tr>
+<tr>
+<td>Exact-text field recoveries out of 728</td>
+<td style="text-align: right;">152</td>
+<td style="text-align: right;">311</td>
+<td style="text-align: right;">Not quoted</td>
+</tr>
+</tbody>
+</table></div>
+<p>The earlier prespecified 300-update comparison gave a difference of −0.87 percentage points before rounding the individual scores, with a paired 95% interval from −17.34 to +20.83. The later 600-update replay gave +1.27 points with a paired interval from −16.72 to +23.92. Both include zero. The reserved study is useful contrary evidence against universal superiority. These are local restricted-label scores. The portal’s zero-shot cohort and label denominator differ. <a href="../../results/local/docile.md">Local study</a> · <a href="../../PAIRED_EVALUATION_ANALYSIS.md">Uncertainty and resource measurements</a></p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Measurement</th>
+<th style="text-align: right;">OCR + rules</th>
+<th style="text-align: right;">Layout-aware run</th>
+<th>Boundary of measurement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Original blind export loop, 1,000 files</td>
+<td style="text-align: right;">124.055 s</td>
+<td style="text-align: right;">1,653.944 s, 600 updates</td>
+<td>About 0.124 vs 1.654 s per document, about 13.3×. Includes the export loop using cached OCR. Model creation preceded the timer.</td>
+</tr>
+<tr>
+<td>Cached OCR extraction p95</td>
+<td style="text-align: right;">7.96 ms</td>
+<td style="text-align: right;">2.287 s, 300 updates</td>
+<td>Separate local study. 91 primary invoices, three repetitions per method, one worker, at most four CPU threads.</td>
+</tr>
+<tr>
+<td>Highest process-tree working-set bound</td>
+<td style="text-align: right;">48.9 MiB</td>
+<td style="text-align: right;">1.36 GiB, 300 updates</td>
+<td>Conservative memory bound from that same local study.</td>
+</tr>
+<tr>
+<td>Training</td>
+<td style="text-align: right;">No supervised extractor fitting</td>
+<td style="text-align: right;">1,825.3 s and about 4.49 GiB peak working set, 600 updates</td>
+<td>CPU training log, separate from inference.</td>
+</tr>
+<tr>
+<td>Final RoBERTa test loop</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">16 min 20 s</td>
+<td>Reported in the 16 Dec console log for 1,000 documents. Excludes earlier LayoutLMv3 inference and subsequent ensemble export.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Was the ensemble faster?</strong> We cannot tell from these runs. A fair measurement should run the full pipeline under the same OCR caching policy, machine, thread count, warm-up and document order. Record cold startup, median and p95 latency, peak process-tree RAM, CPU use, elapsed time and throughput. Report live OCR separately. The old timing study and the new component timing cannot be combined into a single measured latency.</p>
+<h2 id="further-reading-and-local-implementation">Further reading and local implementation</h2>
+<ul>
+<li><a href="https://arxiv.org/abs/2302.05658">Šimsa et al., DocILE Benchmark for Document Information Localization and Extraction</a> covers annotation, splitting, evaluation and the restriction in Table 3. <a href="https://docile.rossum.ai/static/docile_rules_and_prize_eligibility.pdf">Benchmark and competition rules</a> allow training and validation development and prohibit manual test edits and external document pretraining.</li>
+<li><a href="https://arxiv.org/abs/2204.08387">Huang et al., LayoutLMv3</a> describes multimodal pretraining. <a href="https://github.com/rossumai/docile/tree/main/baselines">Organizer baseline releases</a> document different initialization paths. The name of the architecture alone cannot establish which weights were used.</li>
+<li><a href="https://ceur-ws.org/Vol-3497/paper-052.pdf">USTC-iFLYTEK competition paper</a> and <a href="https://github.com/SPRATeam-USTC/DocILE-Competition/blob/main/LIR/post_process/process_result_new.py#L154-L179">their splitting implementation</a> inspired the SPOTS correction. This project did not train GraphDoc.</li>
+<li>Local code for <a href="../../../research/baseline/line_item_rules.py">OCR rules</a>, <a href="../../../research/model/layoutlmv3_targets.py">field tags</a>, <a href="../../../tools/docile_blind_export.py">original export</a>, <a href="../../../tools/docile_ensemble_trial.py">ensemble</a>, <a href="../../../tools/docile_boundary_rows.py">boundary rules</a> and <a href="../../../tools/docile_ensemble_test_pair.py">blind pairing</a>. These relative links require the project repository.</li>
+<li><a href="../../results/official-docile/README.md">Original portal study</a> · <a href="../../DOCILE_MATCHED_EXPOSURE.md">Matched exposure study</a> · <a href="../../DOCILE_ENSEMBLE_TEST_PAIR.md">Ensemble protocol</a> · <a href="../../DOCILE_BOUNDARY_ROWS.md">Dates and rows</a>. Local Markdown files are supplementary research notes.</li>
+</ul>
+</article></main></body></html>
