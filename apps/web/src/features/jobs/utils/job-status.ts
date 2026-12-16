@@ -1,4 +1,9 @@
 import type { JobStatus, UploadJob } from '../api/jobs';
+import type { InvoiceReview } from '../../review/api/review';
+
+export const reviewLabels: Record<InvoiceReview['status'], string> = {
+  extracted: 'Awaiting review', corrected: 'Corrections saved', verified: 'Verified',
+};
 
 export const statusLabels: Record<JobStatus, string> = {
   queued: 'Queued',

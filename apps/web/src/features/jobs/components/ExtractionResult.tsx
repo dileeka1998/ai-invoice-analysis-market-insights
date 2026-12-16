@@ -26,7 +26,7 @@ function Comparison({ result, sources }: { result: ExtractedInvoice; sources: bo
     </div>
     {result.tableRecovery && <p className="method-note">Enhanced time includes the shared ensemble run and additional table checks.</p>}
     <div className="method-grid">
-      {result.comparison.map((run, index) => <article className="detail-panel" key={run.pipeline ?? index}
+      {result.comparison.map((run, index) => <article className="workspace-panel" key={run.pipeline ?? index}
         data-selected={run.pipeline === result.pipeline}>
         <header>
           <span className="method-flag">{run.pipeline === result.pipeline ? 'Selected for review' : 'Comparison only'}</span>
@@ -52,7 +52,7 @@ function Processing({ result }: { result: ExtractedInvoice }) {
   ];
   const elapsed = stages.reduce((sum, stage) => sum + (stage.metrics?.elapsedMs ?? 0), 0);
   const both = !!(result.metrics && result.ocrMetrics);
-  return <section className="detail-panel processing-panel">
+  return <section className="workspace-panel processing-panel">
     <h2><DetailIcon name="activity" />Processing time and memory</h2>
     {both && <div className="processing-total">
       <div>OCR and selected extraction <strong>{(elapsed / 1000).toFixed(2)} s</strong></div>
@@ -126,7 +126,7 @@ export function ExtractionResult({ job, onSessionExpired, review, awaitingReview
       {view === 'compare' && result && <Comparison result={result} sources={sources} />}
       {view === 'processing' && result && <Processing result={result} />}
       {view === 'invoice' && <>
-        <section className="detail-panel header-panel">
+        <section className="workspace-panel header-panel">
           <div className="panel-heading">
             <h2 id="extraction-heading"><DetailIcon name="brief" />{saved ? 'Reviewed invoice' : 'Extracted invoice'}</h2>
             {result?.pipeline && <span className="pipeline-label"><DetailIcon name="layers" />{pipelineNames[result.pipeline]}</span>}
@@ -136,7 +136,7 @@ export function ExtractionResult({ job, onSessionExpired, review, awaitingReview
           {result?.tableRecovery && !saved && <p className="recovery-note">{recoveryNotes[result.tableRecovery]}</p>}
           <FieldList fields={headers} sources={sources} />
         </section>
-        <section className="detail-panel">
+        <section className="workspace-panel">
           <h2><DetailIcon name="list" />Line items <span className="field-count">{items.length}</span></h2>
           <LineTable items={items} sources={sources} />
         </section>

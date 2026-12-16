@@ -31,7 +31,7 @@ export function UploadBrief({ job, brief, review, awaitingReview }: {
 
   return <section className="job-brief" aria-label="Upload brief" data-complete={!!review}>
     {job.status === 'completed' && <ReviewBriefSummary review={review} awaitingReview={awaitingReview} />}
-    <aside className="detail-panel job-overview">
+    <aside className="workspace-panel job-overview">
       <h2><DetailIcon name="layers" />Upload summary</h2>
       <BriefBoundary fallback={fallback}>
         <Suspense fallback={fallback}><JobBrief {...context} brief={brief} /></Suspense>

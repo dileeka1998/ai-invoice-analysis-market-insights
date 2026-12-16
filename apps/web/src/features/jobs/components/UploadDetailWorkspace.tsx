@@ -81,7 +81,7 @@ export function UploadDetailWorkspace({ detail, onClose, onReview, onSessionExpi
   }, [overview, brief, briefError, job.id, onSessionExpired]);
 
   const reviewProps = { review: review ?? undefined, awaitingReview: completed && review === undefined };
-  return <main className="upload-detail">
+  return <main className="workspace-page upload-detail">
     <header className="upload-detail-header">
       <div className="detail-title">
         <button type="button" className="upload-back" onClick={onClose}><DetailIcon name="back" />Back to uploads</button>

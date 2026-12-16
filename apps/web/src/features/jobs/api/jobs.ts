@@ -1,4 +1,5 @@
 import { request } from '../../../shared/api/client';
+import type { InvoiceReview } from '../../review/api/review';
 
 export type Pipeline = 'ocr-rules' | 'layoutlmv3' | 'ensemble' | 'ensemble-plus';
 export const pipelineNames: Record<Pipeline, string> = {
@@ -25,6 +26,7 @@ export interface UploadJob {
   mediaType: 'application/pdf' | 'image/png' | 'image/jpeg';
   byteLength: number;
   status: JobStatus;
+  reviewStatus?: InvoiceReview['status'] | null;
   createdAt: string;
   failureReason: string | null;
 }
@@ -76,6 +78,7 @@ export interface JobQuery {
   pageSize: number;
   search: string;
   status: JobStatus | '';
+  reviewStatus: InvoiceReview['status'] | '';
   pipeline: Pipeline | '';
 }
 
@@ -91,6 +94,7 @@ export function getJobs(query: JobQuery, signal: AbortSignal) {
   const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) });
   if (query.search.trim()) params.set('search', query.search.trim());
   if (query.status) params.set('status', query.status);
+  if (query.reviewStatus) params.set('reviewStatus', query.reviewStatus);
   if (query.pipeline) params.set('pipeline', query.pipeline);
   return request<JobPage>(`upload-jobs/page?${params}`, { signal });
 }

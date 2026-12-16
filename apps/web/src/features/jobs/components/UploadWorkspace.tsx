@@ -6,6 +6,9 @@ import { getPipelines, pipelineNames, uploadInvoice } from '../api/jobs';
 import type { Capabilities, Pipeline, UploadDetail } from '../api/jobs';
 import { UploadDetailWorkspace } from './UploadDetailWorkspace';
 import { initialQuery, UploadJobs } from './UploadJobs';
+import { BannerWaves } from '../../../shared/ui/BannerWaves';
+import { DetailIcon } from './DetailIcon';
+import { formatFileSize } from '../utils/job-status';
 import './uploads.css';
 
 const InvoiceReviewWorkspace = lazy(() => import('../../review/components/InvoiceReviewWorkspace'));
@@ -102,16 +105,25 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, detail, onDet
         onClose={() => onDetailChange()} onDirtyChange={onReviewDirty} />
     </Suspense> : <UploadDetailWorkspace key={detail.job.id} detail={detail} onSessionExpired={onSessionExpired}
       onClose={() => onDetailChange()} onReview={job => onDetailChange({ kind: 'review', job })} />)}
-    <main hidden={!!detail} className="content upload-workspace">
+    <main hidden={!!detail} className="workspace-page upload-workspace">
       <h1 ref={heading} tabIndex={-1}>Uploads</h1>
-      <form className="upload-card upload-form" onSubmit={submit} aria-busy={busy}>
-        <h2>Upload an invoice</h2>
+      <form className="workspace-banner upload-form" aria-label="Upload an invoice" onSubmit={submit} aria-busy={busy}>
+        <BannerWaves />
         <div className="file-picker">
-          <label htmlFor="invoice-file">Invoice file</label>
-          <p id="invoice-file-hint">PDF, PNG or JPEG, up to 10 MiB.</p>
-          <input id="invoice-file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+          <DetailIcon name={file ? 'file' : 'upload'} />
+          <div>
+            <label htmlFor="invoice-file">{file ? file.value.name : 'Choose an invoice or drop it here'}</label>
+            <p id="invoice-file-hint">{file ? formatFileSize(file.value.size) + ' · Choose another file' : 'PDF, PNG or JPEG, up to 10 MiB'}</p>
+          </div>
+          <input id="invoice-file" aria-label="Invoice file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
             aria-describedby="invoice-file-hint" required disabled={busy}
             onChange={event => {
+              if ((event.currentTarget.files?.length ?? 0) > 1) {
+                event.currentTarget.value = '';
+                setFile(undefined);
+                setError('Choose one invoice at a time.');
+                return;
+              }
               const value = event.currentTarget.files?.[0];
               setFile(value ? { value, key: crypto.randomUUID() } : undefined);
               setError('');
@@ -137,7 +149,9 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, detail, onDet
             Check recovered text against the original. Headers use rules.</small> :
             (pipeline === 'ensemble' || compare) && <small>The ensemble predicts line items. Rules extract invoice headers.</small>}
         </div>}
-        <button className="primary" type="submit" disabled={busy || !pipeline}>Upload and queue</button>
+        <button className="primary" type="submit" disabled={busy || !pipeline}>
+          <DetailIcon name="arrow" />{busy ? 'Uploading…' : 'Upload and queue'}
+        </button>
         {busy && <progress aria-label="Uploading invoice" />}
       </form>
       {error && <p className="error" role="alert">{error}</p>}

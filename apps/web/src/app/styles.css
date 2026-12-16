@@ -26,6 +26,9 @@ h2 { font-size: 2.35rem; letter-spacing: -.055em; margin-bottom: 1rem; }
 .brand-mark::after { content: ""; position: absolute; inset: .31rem .17rem .28rem; border-block: 2px solid #35bb95; }
 .primary { background: var(--accent); color: #fff; border: 0; border-radius: .55rem; padding: .8rem 1.1rem; font-weight: 650; }
 .primary:hover { background: #004b3a; }
+.secondary { background: var(--paper); color: var(--accent); padding: .55rem .75rem; border: 1px solid var(--line); border-radius: .45rem; font-weight: 650; }
+.secondary:enabled:hover { background: #f3f8f5; }
+.muted { color: var(--muted); }
 .error { color: #902811; background: #fff2eb; padding: .75rem 1rem; border-radius: .45rem; }
 .gate { margin: 12vh auto; max-width: 28rem; padding: 2rem; }
 .gate p { margin-block: 1.25rem; }
