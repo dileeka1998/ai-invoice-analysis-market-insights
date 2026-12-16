@@ -8,6 +8,8 @@ import type { JobBriefResponse, UploadDetail, UploadJob } from '../api/jobs';
 import { ExtractionResult } from './ExtractionResult';
 import { JobProgress } from './JobProgress';
 import { UploadBrief } from './UploadBrief';
+import { DetailIcon } from './DetailIcon';
+import './upload-detail.css';
 
 export function UploadDetailWorkspace({ detail, onClose, onReview, onSessionExpired }: {
   detail: UploadDetail;
@@ -81,16 +83,17 @@ export function UploadDetailWorkspace({ detail, onClose, onReview, onSessionExpi
   const reviewProps = { review: review ?? undefined, awaitingReview: completed && review === undefined };
   return <main className="upload-detail">
     <header className="upload-detail-header">
-      <div>
-        <button type="button" className="upload-back" onClick={onClose}>← Back to uploads</button>
+      <div className="detail-title">
+        <button type="button" className="upload-back" onClick={onClose}><DetailIcon name="back" />Back to uploads</button>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        <p className="muted">{job.filename}</p>
+        <p><DetailIcon name="file" />{job.filename}</p>
       </div>
       {completed && <div className="upload-detail-actions">
         <button type="button" className="secondary" onClick={() => setOverview(!overview)}>
+          <DetailIcon name={overview ? 'file' : 'brief'} />
           {overview ? 'View invoice details' : brief ? 'View upload brief' : 'Generate upload brief'}
         </button>
-        <button type="button" className="primary" onClick={() => onReview(job)}>Review invoice</button>
+        <button type="button" className="primary" onClick={() => onReview(job)}><DetailIcon name="edit" />Review invoice</button>
       </div>}
     </header>
     {statusError && <p role="alert" className="error">Unable to refresh this job. Return to Uploads to check its status.</p>}
