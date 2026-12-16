@@ -2,7 +2,7 @@
 
 [Stage index](progress/README.md)
 
-APP-01 starts the sign-in and invoice workspace. The seeded accounts and invoice records are fictional. An account can list and open its own invoices through React or the API.
+APP-01 starts the sign-in and invoice workspace. The seeded accounts and invoice records are fictional. The original API still provides these examples for access checks. The current [Invoices page](VERIFIED_INVOICES.md) reads verified uploads only.
 
 ## Service boundaries
 
@@ -66,7 +66,7 @@ docker compose up --build --detach --wait
 
 Open [the local invoice workspace](http://127.0.0.1:8080). The default port is 8080. Set `WEB_PORT` in `.env` if that port is in use, then access the resulting URL using `127.0.0.1`.
 
-| Demo account | Password | Invoice numbers |
+| Demo account | Password | APP-01 API fixtures |
 | --- | --- | --- |
 | `alice@example.test` | `Invoice-Alice-2026!` | `INV-1001`, `INV-1002` |
 | `bob@example.test` | `Invoice-Bob-2026!` | `INV-2001` |
