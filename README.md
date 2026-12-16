@@ -29,6 +29,9 @@ APP-03 adds [local OCR extraction and persistent invoice records](services/extra
 
 APP-04 adds [source-side invoice review and corrections](docs/INVOICE_REVIEW.md), including page highlights and correction history.
 
+APP-06 adds [per-upload extraction selection and a three-method comparison](docs/APP_ENSEMBLE.md).
+The optional ensemble runs both organizer models locally. One chosen result enters review.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

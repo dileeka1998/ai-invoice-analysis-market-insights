@@ -4,8 +4,8 @@ import { ApiError } from '../../../shared/api/client';
 import { getReview } from '../../review/api/review';
 import type { InvoiceReview } from '../../review/api/review';
 import { PRODUCT_NAME } from '../../../shared/ui/Brand';
-import { deleteUpload, getJobs, requestJobBrief, uploadInvoice } from '../api/jobs';
-import type { JobBriefResponse, UploadJob } from '../api/jobs';
+import { deleteUpload, getJobs, getPipelines, pipelineNames, requestJobBrief, uploadInvoice } from '../api/jobs';
+import type { Capabilities, JobBriefResponse, Pipeline, UploadJob } from '../api/jobs';
 import { formatFileSize, statusLabels } from '../utils/job-status';
 import { ExtractionResult } from './ExtractionResult';
 import { JobProgress } from './JobProgress';
@@ -23,6 +23,31 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
 }) {
   const [jobs, setJobs] = useState<UploadJob[]>();
   const [file, setFile] = useState<{ value: File; key: string }>();
+  const [capabilities, setCapabilities] = useState<Capabilities>();
+  const [pipeline, setPipeline] = useState<Pipeline>();
+  const [compare, setCompare] = useState(false);
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
+  const [optionsError, setOptionsError] = useState(false);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    getPipelines(abort.signal).then(options => {
+      if (abort.signal.aborted) return;
+      setCapabilities(options);
+      setPipeline(options.defaultPipeline);
+    }).catch(failure => {
+      if (abort.signal.aborted) return;
+      if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
+      else setOptionsError(true);
+    });
+    return () => abort.abort();
+  }, [optionsAttempt, onSessionExpired]);
+
+  function changeOptions(next: Pipeline, compareAll: boolean) {
+    setPipeline(next);
+    setCompare(compareAll);
+    if (file) setFile({ ...file, key: crypto.randomUUID() });
+  }
   const [selectedId, setSelectedId] = useState<string>();
   const [brief, setBrief] = useState<JobBriefResponse>();
   const [busy, setBusy] = useState(false);
@@ -107,7 +132,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || updating) return;
+    if (!file || updating || !pipeline) return;
     if (file.value.size > MAX_UPLOAD_BYTES) {
       setError('Choose a file of 10 MiB or less.');
       return;
@@ -116,13 +141,14 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
     setBusy(true);
     setError('');
     try {
-      const job = await uploadInvoice(file.value, file.key);
+      const job = await uploadInvoice(file.value, file.key, pipeline, compare);
       setJobs(current => [job, ...(current ?? []).filter(item => item.id !== job.id)].slice(0, 50));
       setSelectedId(job.id);
       setBrief(undefined);
       setNotice('');
       setFile(undefined);
-      form.reset();
+      const input = form.querySelector<HTMLInputElement>('#invoice-file');
+      if (input) input.value = '';
     } catch (failure) {
       reportFailure(failure, 'Unable to upload. Submit again to retry the same request.');
     } finally {
@@ -201,7 +227,24 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
           setFile(value ? { value, key: crypto.randomUUID() } : undefined);
           setError('');
         }} />
-      <button className="primary" type="submit" disabled={updating}>Upload and queue</button>
+      {optionsError && <button className="secondary" type="button" onClick={() => {
+        setOptionsError(false);
+        setOptionsAttempt(value => value + 1);
+      }}>Retry loading extraction methods</button>}
+      {capabilities && pipeline && <div className="method-picker">
+        <label htmlFor="method">Method for review</label>
+        <select id="method" disabled={busy} value={pipeline}
+          onChange={event => changeOptions(event.target.value as Pipeline, compare)}>
+          {capabilities.pipelines.map(name => <option key={name} value={name}>{pipelineNames[name]}</option>)}
+        </select>
+        {capabilities.canCompare && <label className="compare-option">
+          <input type="checkbox" checked={compare} disabled={busy}
+            onChange={event => changeOptions(pipeline, event.target.checked)} /> Compare all three methods
+        </label>}
+        {compare && <small>One upload, three original results. Only {pipelineNames[pipeline]} enters review.</small>}
+        {(pipeline === 'ensemble' || compare) && <small>The ensemble predicts line items. Rules extract invoice headers.</small>}
+      </div>}
+      <button className="primary" type="submit" disabled={updating || !pipeline}>Upload and queue</button>
       {busy && <progress aria-label="Uploading invoice" />}
     </form>
     {error && <p className="error" role="alert">{error}</p>}
@@ -219,7 +262,7 @@ export function UploadWorkspace({ onSessionExpired, onReviewDirty, reviewJob, on
         {jobs.map(job => <li key={job.id}>
           <button className="invoice-link" type="button" aria-pressed={selectedId === job.id}
             disabled={!!generatingId || busy || !!deletingId} onClick={() => select(job)}>{job.filename}</button>
-          <span className="muted">{formatFileSize(job.byteLength)}</span>
+          <span className="muted">{job.pipeline && <>{job.compareMethods && 'Compare · '}{pipelineNames[job.pipeline]} · </>}{formatFileSize(job.byteLength)}</span>
           <strong className="job-status">{statusLabels[job.status]}</strong>
           <JobProgress job={job} />
           {job.failureReason && <span className="job-failure">{job.failureReason}</span>}

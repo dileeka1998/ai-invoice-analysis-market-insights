@@ -1,10 +1,26 @@
 import { request } from '../../../shared/api/client';
 
+export type Pipeline = 'ocr-rules' | 'layoutlmv3' | 'ensemble';
+export const pipelineNames: Record<Pipeline, string> = {
+  'ocr-rules': 'OCR + rules', layoutlmv3: 'LayoutLMv3', ensemble: 'LayoutLMv3 + RoBERTa',
+};
+export interface Capabilities {
+  pipelines: Pipeline[];
+  defaultPipeline: Pipeline;
+  canCompare: boolean;
+}
+
+export function getPipelines(signal: AbortSignal) {
+  return request<Capabilities>('upload-jobs/pipelines', { signal });
+}
+
 export type JobStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'timed_out';
 
 export interface UploadJob {
   id: string;
   filename: string;
+  pipeline?: Pipeline | null;
+  compareMethods?: boolean;
   mediaType: 'application/pdf' | 'image/png' | 'image/jpeg';
   byteLength: number;
   status: JobStatus;
@@ -17,6 +33,7 @@ export interface ExtractedField {
   label: string;
   printedLabel?: string;
   printedValue?: string;
+  confidence?: { value: number | null; score_type: 'probability' | 'heuristic' | 'logit' | 'unavailable' };
   value: string;
   source: { pageIndex: number; bbox: [number, number, number, number] };
 }
@@ -27,12 +44,20 @@ export interface ExtractedLineItem {
   provenance?: 'pdf_text' | 'image_ocr_retry';
 }
 
-export interface ExtractedInvoice {
+export interface Metrics { elapsedMs: number; peakRssBytes: number }
+
+export interface ExtractionSnapshot {
   jobId: string;
-  pipeline?: 'ocr-rules' | 'layoutlmv3';
+  pipeline?: Pipeline;
+  metrics?: Metrics;
   pageCount: number;
   headerFields: ExtractedField[];
   lineItems: ExtractedLineItem[];
+}
+
+export interface ExtractedInvoice extends ExtractionSnapshot {
+  ocrMetrics?: Metrics;
+  comparison?: ExtractionSnapshot[];
 }
 
 export function getExtraction(id: string, signal: AbortSignal) {
@@ -52,11 +77,12 @@ export function deleteUpload(id: string) {
   return request<void>(`upload-jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export function uploadInvoice(file: File, key: string) {
+export function uploadInvoice(file: File, key: string, pipeline: Pipeline, compare: boolean) {
   const body = new FormData();
   body.append('file', file);
   return request<UploadJob>('upload-jobs', {
-    method: 'POST', headers: { 'Idempotency-Key': key }, body,
+    method: 'POST', headers: { 'Idempotency-Key': key, 'X-Extraction-Pipeline': pipeline,
+      'X-Compare-Methods': String(compare) }, body,
   });
 }
 
