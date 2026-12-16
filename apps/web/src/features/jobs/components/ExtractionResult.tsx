@@ -77,7 +77,6 @@ export function ExtractionResult({ job, onSessionExpired, review, awaitingReview
 
   return <section className="upload-card" aria-labelledby="extraction-heading">
     <h2 id="extraction-heading">{saved ? 'Reviewed invoice' : 'Extracted invoice'}</h2>
-    <p>{job.filename}</p>
     {error && !awaitingReview && <>
       <p role="alert">Unable to load the extracted invoice.</p>
       <button type="button" className="secondary" onClick={() => {
@@ -94,7 +93,10 @@ export function ExtractionResult({ job, onSessionExpired, review, awaitingReview
         {result.metrics && <> · Selected extraction · <RunMetrics metrics={result.metrics} /></>}</p>}
       {result?.metrics && <small className="muted">RSS is sampled worker memory including resident models.
         Extraction time includes method-specific recovery and excludes shared OCR and model loading.</small>}
-      {result && <Comparison result={result} />}
+      {result?.comparison && <details className="comparison-panel">
+        <summary>Compare original results ({result.comparison.length} methods)</summary>
+        <Comparison result={result} />
+      </details>}
       <h3>Invoice fields</h3>
       {headers.length ? <FieldList fields={headers} /> : <p>No header fields detected.</p>}
       <h3>Line items</h3>

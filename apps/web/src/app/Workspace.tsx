@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { User } from '../features/auth/api/session';
-import type { UploadJob } from '../features/jobs/api/jobs';
+import type { UploadDetail } from '../features/jobs/api/jobs';
 import { InvoiceWorkspace } from '../features/invoices/components/InvoiceWorkspace';
 import { UploadWorkspace } from '../features/jobs/components/UploadWorkspace';
 import { Brand } from '../shared/ui/Brand';
@@ -15,16 +15,16 @@ interface WorkspaceProps {
 export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps) {
   const [view, setView] = useState<'invoices' | 'uploads'>('invoices');
   const [reviewDirty, setReviewDirty] = useState(false);
-  const [reviewJob, setReviewJob] = useState<UploadJob>();
-  const [reviewSidebarExpanded, setReviewSidebarExpanded] = useState(false);
+  const [detail, setDetail] = useState<UploadDetail>();
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
-  const reviewing = view === 'uploads' && Boolean(reviewJob);
-  const sidebarCollapsed = reviewing && !reviewSidebarExpanded;
+  const showingDetail = view === 'uploads' && Boolean(detail);
+  const sidebarCollapsed = showingDetail && !sidebarExpanded;
 
-  function openReview(job?: UploadJob) {
-    setReviewJob(job);
-    setReviewSidebarExpanded(false);
+  function openDetail(next?: UploadDetail) {
+    setDetail(next);
+    setSidebarExpanded(false);
   }
 
   function canLeaveReview() {
@@ -43,12 +43,12 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
     }
   }
 
-  return <div className="workspace" data-review={reviewing} data-sidebar-collapsed={sidebarCollapsed}>
+  return <div className="workspace" data-review={showingDetail} data-sidebar-collapsed={sidebarCollapsed}>
     <aside className="sidebar">
-      {reviewing && <button type="button" className="sidebar-toggle" aria-label="Workspace sidebar"
-        aria-expanded={reviewSidebarExpanded} aria-controls="workspace-sidebar-content"
+      {showingDetail && <button type="button" className="sidebar-toggle" aria-label="Workspace sidebar"
+        aria-expanded={sidebarExpanded} aria-controls="workspace-sidebar-content"
         title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        onClick={() => setReviewSidebarExpanded(expanded => !expanded)}>
+        onClick={() => setSidebarExpanded(expanded => !expanded)}>
         <span className="sidebar-toggle-icon" aria-hidden="true" />
         <span className="sidebar-toggle-label" aria-hidden="true">Workspace</span>
       </button>}
@@ -58,13 +58,13 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
           <button type="button" className="nav-item" aria-current={view === 'invoices' ? 'page' : undefined}
             onClick={() => {
               if (!canLeaveReview()) return;
-              openReview();
+              openDetail();
               setView('invoices');
             }}>Invoices</button>
           <button type="button" className="nav-item" aria-current={view === 'uploads' ? 'page' : undefined}
             onClick={() => {
               if (!canLeaveReview()) return;
-              openReview();
+              openDetail();
               setView('uploads');
             }}>Uploads</button>
         </nav>
@@ -78,6 +78,6 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
     </aside>
     {view === 'invoices' ? <InvoiceWorkspace onSessionExpired={onSessionExpired} />
       : <UploadWorkspace onSessionExpired={onSessionExpired} onReviewDirty={setReviewDirty}
-        reviewJob={reviewJob} onReviewChange={openReview} />}
+        detail={detail} onDetailChange={openDetail} />}
   </div>;
 }

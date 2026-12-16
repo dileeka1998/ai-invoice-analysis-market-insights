@@ -71,8 +71,32 @@ export interface JobBriefResponse {
   source: 'local' | 'model';
 }
 
-export function getJobs(signal?: AbortSignal) {
-  return request<UploadJob[]>('upload-jobs', { signal });
+export interface JobQuery {
+  page: number;
+  pageSize: number;
+  search: string;
+  status: JobStatus | '';
+  pipeline: Pipeline | '';
+}
+
+export interface JobPage {
+  items: UploadJob[];
+  total: number;
+  hasActive: boolean;
+}
+
+export type UploadDetail = { job: UploadJob; kind: 'brief' | 'details' | 'review' };
+
+export function getJobs(query: JobQuery, signal: AbortSignal) {
+  const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) });
+  if (query.search.trim()) params.set('search', query.search.trim());
+  if (query.status) params.set('status', query.status);
+  if (query.pipeline) params.set('pipeline', query.pipeline);
+  return request<JobPage>(`upload-jobs/page?${params}`, { signal });
+}
+
+export function getJob(id: string, signal: AbortSignal) {
+  return request<UploadJob>(`upload-jobs/${encodeURIComponent(id)}`, { signal });
 }
 
 export function deleteUpload(id: string) {
@@ -88,6 +112,6 @@ export function uploadInvoice(file: File, key: string, pipeline: Pipeline, compa
   });
 }
 
-export function requestJobBrief(id: string) {
-  return request<JobBriefResponse>(`upload-jobs/${encodeURIComponent(id)}/brief`, { method: 'POST' });
+export function requestJobBrief(id: string, signal: AbortSignal) {
+  return request<JobBriefResponse>(`upload-jobs/${encodeURIComponent(id)}/brief`, { method: 'POST', signal });
 }

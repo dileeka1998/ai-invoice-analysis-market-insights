@@ -36,7 +36,7 @@ Recreate the API and worker together after a configuration change. The API runs 
 ## Demonstrate the workflow
 
 1. Upload a fictional PDF, PNG or JPEG. Choose **LayoutLMv3 + RoBERTa**, enable comparison and submit.
-2. Once complete, select the filename. Inspect the original headers and line items, page references, timing and memory. The row counts indicate coverage. They cannot tell you which rows are correct.
+2. Once complete, select the filename and expand **Compare original results** in **Invoice details**. Inspect the original headers and line items, page references, timing and memory. The row counts indicate coverage. They cannot tell you which rows are correct.
 3. Open **Review invoice**. Check the highlighted source for a description or quantity. Correct a value, save it, verify the invoice and open it again.
 4. Confirm the comparison still contains the original predictions. Only the selected record receives review revisions. The same extraction can also be run alone with comparison disabled.
 5. Use Bob's test account to confirm Alice's uploads are absent. No model or external API key is needed for layout generation during this walkthrough.
