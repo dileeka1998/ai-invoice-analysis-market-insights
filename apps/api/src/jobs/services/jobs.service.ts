@@ -51,7 +51,7 @@ export class JobsService {
     const { items, total, hasActive } = await this.jobs.listForOwner(ownerId, {
       ...query, search: query.search?.trim(),
     }, now);
-    return { items: items.map(job => toPublicJob(job, now)), total, hasActive };
+    return { items: items.map(job => ({ ...toPublicJob(job, now), reviewStatus: job.reviewStatus })), total, hasActive };
   }
 
   async extraction(ownerId: string, id: string) {

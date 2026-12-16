@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import type { PublicJob } from '../mappers/job.mapper';
 import type { Pipeline } from '../models/upload-job';
+import type { ReviewStatus } from '../../review/models/invoice-review';
 
 export class JobPageDto {
   @Type(() => Number)
@@ -22,6 +23,10 @@ export class JobPageDto {
   @IsOptional()
   @IsIn(['queued', 'processing', 'completed', 'failed', 'timed_out'])
   status?: PublicJob['status'];
+
+  @IsOptional()
+  @IsIn(['extracted', 'corrected', 'verified'])
+  reviewStatus?: ReviewStatus;
 
   @IsOptional()
   @IsIn(['ocr-rules', 'layoutlmv3', 'ensemble', 'ensemble-plus'])

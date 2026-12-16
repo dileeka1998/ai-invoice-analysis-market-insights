@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
-import { uploadJobEntity } from '../entities/upload-job.entity';
+import { reviewStatusSql, uploadJobEntity } from '../entities/upload-job.entity';
 import { ExtractedInvoice } from '../models/extracted-invoice';
 import { NewUploadJob } from '../models/upload-job';
 import type { JobPageDto } from '../dto/job-page.dto';
@@ -41,7 +41,11 @@ export class MySqlJobsRepository extends JobsRepository {
     } else if (query.status) {
       scope.andWhere('job.status = :status', { status: query.status });
     }
-    const [items, total] = await scope.orderBy('job.createdAt', 'DESC').addOrderBy('job.id', 'DESC')
+    if (query.reviewStatus) {
+      scope.andWhere(`(${reviewStatusSql('job')}) = :reviewStatus`, { reviewStatus: query.reviewStatus });
+    }
+    const [items, total] = await scope.addSelect('job.reviewStatus')
+      .orderBy('job.createdAt', 'DESC').addOrderBy('job.id', 'DESC')
       .skip((query.page - 1) * query.pageSize).take(query.pageSize).getManyAndCount();
     return { items, total, hasActive };
   }

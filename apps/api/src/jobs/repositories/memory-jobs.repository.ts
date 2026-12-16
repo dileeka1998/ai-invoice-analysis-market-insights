@@ -21,6 +21,8 @@ export class MemoryJobsRepository extends JobsRepository {
       (!query.pipeline || job.pipeline === query.pipeline));
     const hasActive = scope.some(job => ['queued', 'processing'].includes(toPublicJob(job, now).status));
     const matches = scope.filter(job => !query.status || toPublicJob(job, now).status === query.status)
+      .map(job => ({ ...job, reviewStatus: job.status === 'completed' ? job.reviewStatus ?? 'extracted' : null }))
+      .filter(job => !query.reviewStatus || job.reviewStatus === query.reviewStatus)
       .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime() ||
         second.id.localeCompare(first.id));
     const start = (query.page - 1) * query.pageSize;

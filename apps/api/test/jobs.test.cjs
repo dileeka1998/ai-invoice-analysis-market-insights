@@ -210,10 +210,35 @@ test('filters before paging past 50 uploads and keeps literal searches private',
   assert.equal((await view('', path)).status, 401);
   assert.deepEqual(await (await view(alice, `/page?search=${search}&status=completed`)).json(),
     { items: [], total: 0, hasActive: true });
-  for (const bad of ['page=0', 'page=-2', 'page=abc', 'pageSize=500', 'status=unknown', 'pipeline=invalid',
+  assert.deepEqual(await (await view(alice, `/page?search=${search}&reviewStatus=extracted`)).json(),
+    { items: [], total: 0, hasActive: true });
+  for (const bad of ['page=0', 'page=-2', 'page=abc', 'pageSize=500', 'status=unknown', 'pipeline=invalid', 'reviewStatus=completed',
     'search=' + 'x'.repeat(201)]) {
     assert.equal((await view(alice, '/page?' + bad)).status, 400, bad);
   }
+});
+
+test('review filters apply to completed jobs before paging and preserve owner and pipeline scope', async () => {
+  const repo = new MemoryJobsRepository();
+  const now = new Date();
+  for (let id = 0; id < 12; id++) {
+    await repo.saveOnce({ id: String(id), ownerId: id === 11 ? 'other' : 'user', idempotencyKey: String(id),
+      createdAt: new Date(now.getTime() + id), status: id === 10 ? 'queued' : 'completed',
+      pipeline: id === 9 ? 'ensemble' : 'ocr-rules',
+      reviewStatus: id === 7 ? 'corrected' : id === 8 || id === 10 ? undefined : 'verified' });
+  }
+  const list = (reviewStatus, options = {}) => repo.listForOwner('user',
+    { page: 1, pageSize: 5, pipeline: 'ocr-rules', reviewStatus, ...options }, now);
+  const second = await list('verified', { page: 2 });
+  assert.equal(second.total, 7);
+  assert.deepEqual(second.items.map(job => job.id), ['1', '0']);
+  assert.equal((await list('corrected')).items[0].id, '7');
+  const awaiting = await list('extracted');
+  assert.deepEqual(awaiting.items.map(job => job.id), ['8']);
+  assert.equal(awaiting.items[0].reviewStatus, 'extracted');
+  assert.equal((await list(undefined)).items[0].reviewStatus, null);
+  assert.equal((await list('verified', { status: 'queued' })).total, 0);
+  assert.equal(awaiting.hasActive, true);
 });
 
 test('processing and timed out pages use the same boundary as public status', async () => {
