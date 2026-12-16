@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { User } from '../features/auth/api/session';
 import type { UploadDetail } from '../features/jobs/api/jobs';
+import type { Invoice } from '../features/invoices/api/invoices';
 import { InvoiceWorkspace } from '../features/invoices/components/InvoiceWorkspace';
 import { UploadWorkspace } from '../features/jobs/components/UploadWorkspace';
 import { Brand } from '../shared/ui/Brand';
@@ -16,13 +17,15 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
   const [view, setView] = useState<'invoices' | 'uploads'>('invoices');
   const [reviewDirty, setReviewDirty] = useState(false);
   const [detail, setDetail] = useState<UploadDetail>();
+  const [source, setSource] = useState<Invoice>();
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
-  const showingDetail = view === 'uploads' && Boolean(detail);
+  const showingDetail = Boolean(detail || source);
   const sidebarCollapsed = showingDetail && !sidebarExpanded;
 
   function openDetail(next?: UploadDetail) {
+    setSource(undefined);
     setDetail(next);
     setSidebarExpanded(false);
   }
@@ -76,7 +79,8 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
         </section>
       </div>
     </aside>
-    {view === 'invoices' ? <InvoiceWorkspace onSessionExpired={onSessionExpired} />
+    {view === 'invoices' ? <InvoiceWorkspace onSessionExpired={onSessionExpired} source={source}
+      onReviewDirty={setReviewDirty} onSource={invoice => { setSource(invoice); setSidebarExpanded(false); }} />
       : <UploadWorkspace onSessionExpired={onSessionExpired} onReviewDirty={setReviewDirty}
         detail={detail} onDetailChange={openDetail} />}
   </div>;

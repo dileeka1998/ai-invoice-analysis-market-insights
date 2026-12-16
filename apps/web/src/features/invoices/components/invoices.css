@@ -1,29 +1,112 @@
-.summary, .invoice-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 0 0 2rem; }
-.summary > div, .invoice-detail > div { background: var(--paper); border: 1px solid var(--line); border-radius: .7rem; padding: 1.2rem; }
-.summary dt, .invoice-detail dt { color: var(--muted); font-size: .9rem; font-weight: 600; margin-bottom: .6rem; }
-.summary dd, .invoice-detail dd { margin: 0; font-weight: 700; font-size: clamp(1.1rem, 2.1vw, 1.75rem); letter-spacing: -.04em; }
-.records { overflow: auto; container: invoice-records / inline-size; background: var(--paper); border: 1px solid var(--line); border-radius: .7rem; }
-.records table { width: 100%; min-width: 31rem; border-collapse: collapse; }
-.records th, .records td { text-align: left; padding: .95rem 1.15rem; }
-.records thead th { font-size: .9rem; color: var(--muted); background: #edf2ee; }
-.records tbody :is(th, td) { border-top: 1px solid var(--line); }
-.records tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.invoice-link, .back { color: var(--accent); background: transparent; border: 0; padding: 0; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
-.back { margin-bottom: 1.2rem; }
-
-@media (max-width: 760px) {
-  .summary, .invoice-detail { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
-  .summary > div, .invoice-detail > div { padding: .85rem; }
+.invoice-register {
+  container: register / inline-size;
+  padding: var(--gap) max(var(--gutter), (100% - 82rem) / 2) 3rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap);
 }
-
-@media (max-width: 520px) {
-  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
-  .summary > div { padding: .65rem; }
+.invoice-register > header, .register-tabs, .register-pager, .register-pager label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7rem;
 }
+.invoice-register > header { justify-content: space-between; }
+.invoice-register .secondary { font-size: .85rem; border-color: #ccdadb; }
+.invoice-register .workspace-banner dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.invoice-register .workspace-banner dl > div + div { padding-left: var(--pad); border-left: 1px solid #ffffff30; }
+.invoice-register dt { font-size: .9rem; color: #cae4e6; font-weight: 600; display: flex; gap: .6rem; align-items: center; }
+.invoice-register dd { font-weight: 700; font-size: clamp(1.85rem, 3vw, 2.6rem); letter-spacing: -.04em; }
+.invoice-register .workspace-banner p { color: #daecec; border-top: 1px solid #ffffff30; margin-top: 1rem; padding-top: 1rem; font-size: .87rem; }
+.register-tabs { border-bottom: 1px solid var(--hairline); gap: 1.5rem; padding: 0 var(--pad); }
+.register-tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--tone);
+  font-size: .96rem;
+  font-weight: 650;
+  padding: 1.15rem .15rem;
+}
+.register-tabs button[aria-pressed="true"] { color: var(--accent); border-color: #00896f; }
+.register-filters {
+  display: grid;
+  grid-template-columns: 1.5fr 1.25fr .8fr 1fr 1fr 1fr auto;
+  gap: .85rem;
+  padding: 1.25rem var(--pad);
+  align-items: end;
+}
+.register-filters label { display: grid; gap: .4rem; font-weight: 600; font-size: .8rem; min-width: 0; }
+.invoice-register :is(select,input) {
+  font: 400 .86rem "Segoe UI", system-ui, sans-serif;
+  height: 2.55rem;
+  border: 1px solid #ccdadd;
+  border-radius: .5rem;
+  padding: .5rem;
+  background: white;
+  color: var(--heading);
+  min-width: 0;
+  max-width: 100%;
+}
+.register-filters :is(select,input) { width: 100%; }
+.record-link { color: var(--accent); background: transparent; border: 0; padding: 0; font-weight: 650; text-align: left; }
+.record-link:enabled:hover { text-decoration: underline; text-underline-offset: .2em; }
+.register-filters .record-link { height: 2.55rem; font-size: .84rem; justify-self: start; }
+.return-summary { margin: 0 var(--pad) 1rem; font-size: .9rem; }
+.register-empty { text-align: center; padding: 2.5rem var(--pad); color: var(--tone); border-top: 1px solid var(--hairline); }
+.verified-table, .verified-lines table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .9rem; }
+.verified-table :is(th,td) { padding: 1.1rem .6rem; text-align: left; border-top: 1px solid var(--hairline); }
+.verified-table :is(th,td):first-child { padding-left: var(--pad); width: 22%; }
+.verified-table :is(th,td):last-child { text-align: right; padding-right: var(--pad); }
+.verified-table thead th { color: var(--tone); background: #f6f9fa; font-weight: 600; font-size: .8rem; padding-block: .7rem; }
+.verified-table > tbody > tr:hover { background: #f8fbfa; }
+.verified-table .record-link { max-width: 100%; overflow-wrap: anywhere; }
+.verified-table small { display: block; color: var(--tone); font-size: .79rem; font-weight: 400; margin-top: .35rem; }
+.verified-table .record-money { font-variant-numeric: tabular-nums; font-weight: 650; }
+.record-flag { background: #fff1d3; color: #794408; padding: .22rem .65rem; border-radius: 1rem; font-weight: 650; font-size: .78rem; }
+.record-flag.included { background: #def5eb; color: #07533d; }
+.verified-table .expanded-invoice > td { text-align: left; background: #f6f9fa; }
+.verified-lines p { margin-bottom: .85rem; font-weight: 600; }
+.other-value { font-weight: 400; }
+.other-value strong { font-size: .78rem; color: var(--tone); margin-right: .3rem; }
+.other-value + .other-value { margin-top: .45rem; }
+.verified-lines table { background: white; }
+.verified-lines thead th { background: #eaf2f0; }
+.verified-lines :is(th,td):first-child { width: 36%; }
+.verified-lines td { padding-block: .7rem; font-variant-numeric: tabular-nums; }
+.register-pager { padding: 1rem var(--pad); color: var(--tone); border-top: 1px solid var(--hairline); font-size: .86rem; }
+.register-pager span:first-child { margin-inline-end: auto; }
+.register-pager select { height: 2.25rem; }
+.register-pager button:disabled, .register-filters button:disabled { cursor: default; }
 
-@container invoice-records (max-width: 31rem) {
-  .records table { min-width: 0; font-size: .85rem; }
-  .records th, .records td { padding: .65rem .42rem; }
-  .records thead th { font-size: .75rem; }
-  .invoice-link, .records td:last-child { white-space: nowrap; }
+@container register (max-width: 74rem) {
+  .register-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .register-filters label:first-child { grid-column: span 2; }
+}
+@container register (max-width: 63rem) {
+  .verified-table, .verified-table :is(table, tbody) { display: block; }
+  .verified-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .verified-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; padding: 1rem var(--pad); border-top: 1px solid var(--hairline); }
+  .verified-table tbody tr > :is(th,td):nth-child(n) { width: auto; border: 0; padding: 0; text-align: left; }
+  .verified-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .35rem; font-size: .75rem; color: var(--tone); font-weight: 500; }
+  .verified-table .expanded-invoice > td, .verified-table tbody th { grid-column: 1 / -1; }
+  .verified-table .expanded-invoice { background: #f6f9fa; }
+  .verified-lines tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .verified-lines td:first-child { grid-column: 1 / -1; font-weight: 600; }
+}
+@container register (max-width: 43rem) {
+  .register-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .invoice-register .workspace-banner dl { grid-template-columns: 1fr; gap: .45rem; }
+  .invoice-register .workspace-banner dl > div { display: flex; align-items: center; justify-content: space-between; }
+  .invoice-register .workspace-banner dl > div + div { padding: 0; border: 0; }
+  .invoice-register dd { font-size: 1.4rem; }
+  .register-tabs { gap: 0 1rem; }
+  .register-tabs button { font-size: .87rem; padding: .8rem 0; }
+}
+@container register (max-width: 21rem) {
+  .register-tabs .detail-icon { display: none; }
+  .register-filters, .verified-lines tr { grid-template-columns: 1fr; }
+  .register-filters label:first-child { grid-column: auto; }
+  .verified-table .secondary { padding: .5rem; }
 }

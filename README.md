@@ -33,6 +33,9 @@ APP-06 adds [extraction selection and comparison](docs/APP_ENSEMBLE.md).
 Both ensemble options run the organizer models locally. Enhanced adds numbered table recovery.
 One chosen result enters review.
 
+APP-07 connects the [verified invoice register and supplier totals](docs/VERIFIED_INVOICES.md) to saved reviews.
+Use **Invoices** to inspect verified records, check exclusions and open the source behind a supplier total.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

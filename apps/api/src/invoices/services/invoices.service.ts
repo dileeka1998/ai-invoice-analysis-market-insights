@@ -1,10 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { toPublicInvoice } from '../mappers/invoice.mapper';
 import { InvoicesRepository } from '../repositories/invoices.repository';
+import type { VerifiedQuery } from '../dto/verified-query.dto';
+import { normalizedRows, project } from '../mappers/verified-invoice';
+import { verifiedSummary } from './verified-summary';
 
 @Injectable()
 export class InvoicesService {
   constructor(private readonly invoices: InvoicesRepository) {}
+
+  async verified(userId: string, query: VerifiedQuery) {
+    return verifiedSummary(await this.invoices.verified(userId), query);
+  }
+
+  async verifiedDetail(userId: string, id: string) {
+    const [source] = await this.invoices.verified(userId, id);
+    if (!source || source.snapshot.status !== 'verified') throw new NotFoundException('Verified invoice unavailable.');
+    const result = project(source);
+    return { ...result.invoice, lineItems: normalizedRows(result) };
+  }
 
   async list(userId: string) {
     return (await this.invoices.findAllByOwner(userId)).map(toPublicInvoice);
