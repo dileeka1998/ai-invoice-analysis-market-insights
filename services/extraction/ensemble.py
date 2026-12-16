@@ -77,7 +77,7 @@ class EnsembleExtractor:
         self.primary = roberta.infer
         self.secondary = layout.infer
 
-    def __call__(self, job, deadline, ocr_revision, *, ocr):
+    def __call__(self, job, deadline, ocr_revision, *, ocr, layout_candidates=None):
         import torch
         from docile.dataset import BBox, Field
 
@@ -97,6 +97,9 @@ class EnsembleExtractor:
                     if monotonic() >= deadline:
                         raise ExtractionDeadline
                     secondary = self.secondary(doc, self.layout, self.processor)
+                if layout_candidates is not None and len(ocr.pages) == 1:
+                    from tools.docile_ensemble_trial import parse
+                    append_rows(layout_candidates, parse(secondary), page)
                 append_rows(rows, fuse_page(words, primary, secondary), page)
         if monotonic() >= deadline:
             raise ExtractionDeadline

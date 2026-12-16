@@ -3,6 +3,7 @@ import hashlib
 import logging
 import os
 import subprocess
+from functools import partial
 from time import monotonic, sleep
 
 from . import repository
@@ -41,27 +42,43 @@ def extract_upload(job, deadline: float, ocr_revision: str, extractor=extract):
 def run_job(job, deadline, ocr_revision, default, methods):
     from .measure import measure
     selected = job.pipeline or default
-    order = ('ocr-rules', 'layoutlmv3', 'ensemble') if job.compare else (selected,)
-    if selected not in order or any(name not in methods for name in order):
+    enhanced = selected == 'ensemble-plus'
+    base = 'ensemble' if enhanced else selected
+    order = ('ocr-rules', 'layoutlmv3', 'ensemble') if job.compare else (base,)
+    if base not in order or any(name not in methods for name in order):
         raise InvalidDocument('This worker cannot run the requested methods. Check the pipeline configuration.')
     if hashlib.sha256(job.content).hexdigest() != job.sha256:
         raise InvalidDocument('The stored file failed its integrity check. Upload it again.')
     with measure() as shared:
         ocr = read_upload(job.content, job.media_type, deadline)
     records, raw = {}, {}
+    layout_candidates = []
     for name in order:
         if monotonic() >= deadline:
             raise ExtractionDeadline
+        extractor = methods[name]
+        if enhanced and name == 'ensemble':
+            extractor = partial(extractor, layout_candidates=layout_candidates)
         with measure() as stats:
-            raw[name], records[name] = run_method(job, deadline, ocr_revision, methods[name], ocr)
+            raw[name], records[name] = run_method(job, deadline, ocr_revision, extractor, ocr)
         if records[name]['pipeline'] != name:
             raise ValueError('Worker returned an unexpected method.')
         records[name]['metrics'] = stats
+    if enhanced:
+        from .ensemble_recovery import enhance
+        with measure() as extra:
+            records[selected] = enhance(job, ocr, records[base], layout_candidates, deadline)
+        original = records[base]['metrics']
+        records[selected]['metrics'] = {
+            'elapsedMs': round(original['elapsedMs'] + extra['elapsedMs'], 2),
+            'peakRssBytes': max(original['peakRssBytes'], extra['peakRssBytes']),
+        }
     # Only the selected record enters review. Snapshots stay unchanged after correction.
     record = {**records[selected], 'ocrMetrics': shared}
     if job.compare:
         record['comparison'] = list(records.values())
-    return raw.pop(selected), record, raw
+    # Enhanced review is derived from the exact same frozen prediction payload.
+    return raw.pop(base), record, raw
 
 
 def process(connection, job, deadline, ocr_revision, default, methods) -> None:
