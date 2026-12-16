@@ -55,6 +55,7 @@ async function signIn(email, password) {
 
 test('authentication is required for listing and direct invoice requests', async () => {
   assert.equal((await get('invoices')).status, 401);
+  assert.equal((await get('invoices/verified')).status, 401);
   assert.equal((await get('invoices/inv-1001')).status, 401);
   assert.equal((await post('session', { email: 'alice@example.test', password: 'wrong' })).status, 401);
   assert.equal((await post('session', { email: 'missing@example.test', password: 'wrong' })).status, 401);
@@ -96,6 +97,17 @@ test('the server scopes invoice lists and detail requests to the signed-in owner
   assert.equal(foreign.status, 404);
   assert.deepEqual(await foreign.json(), await absent.json());
   assert.equal((await get('invoices/inv-1001', bob)).status, 404);
+});
+
+test('verified invoices exclude demo records and validate filters', { skip: Boolean(workspace) }, async () => {
+  const cookie = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  const list = await get('invoices/verified?ownerId=bob', cookie);
+  assert.equal(list.status, 200);
+  assert.equal((await list.json()).total, 0);
+  for (const bad of ['page=0', 'pageSize=1000', 'from=2025-02-30', 'to=tomorrow', 'currency=$', 'eligibility=all']) {
+    assert.equal((await get('invoices/verified?' + bad, cookie)).status, 400, bad);
+  }
+  assert.equal((await get('invoices/verified/11000000-0000-4000-8000-000000000001', cookie)).status, 404);
 });
 
 test('sign-out revokes the session and foreign origins cannot change it', async () => {
