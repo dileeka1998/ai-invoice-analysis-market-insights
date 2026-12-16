@@ -1,5 +1,5 @@
 import { ApiError, request, requestResponse } from '../../../shared/api/client';
-import type { ExtractedField, ExtractedLineItem } from '../../jobs/api/jobs';
+import type { ExtractedField, ExtractedLineItem, ExtractionSnapshot } from '../../jobs/api/jobs';
 
 export interface CustomFieldDefinition {
   id: string;
@@ -53,6 +53,7 @@ interface ReviewFieldChange {
 type ReviewChange = ReviewFieldChange | { event: 'verified'; currencyUnresolved?: true } | { event: 'reopened' };
 
 export interface InvoiceReview {
+  tableRecovery?: ExtractionSnapshot['tableRecovery'];
   revision: number;
   status: 'extracted' | 'corrected' | 'verified';
   guidance?: { currencyUnresolved: boolean; grandTotalMissing: boolean; missingAnalysisFields?: string[] };

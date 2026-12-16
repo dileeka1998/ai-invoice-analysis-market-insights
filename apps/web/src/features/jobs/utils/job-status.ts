@@ -1,4 +1,9 @@
 import type { JobStatus, UploadJob } from '../api/jobs';
+import type { InvoiceReview } from '../../review/api/review';
+
+export const reviewLabels: Record<InvoiceReview['status'], string> = {
+  extracted: 'Awaiting review', corrected: 'Corrections saved', verified: 'Verified',
+};
 
 export const statusLabels: Record<JobStatus, string> = {
   queued: 'Queued',
@@ -12,7 +17,7 @@ export function nextStep(job: UploadJob): string {
   switch (job.status) {
     case 'queued': return 'The file is stored. Extraction will start once a worker is available.';
     case 'processing': return 'Extraction is in progress. Job status refreshes automatically.';
-    case 'completed': return 'The extracted invoice is ready to view in Uploads.';
+    case 'completed': return 'Check the extracted fields and line items in Review invoice.';
     case 'failed': return job.failureReason ?? 'Processing failed.';
     case 'timed_out': return job.failureReason ?? 'Processing exceeded its deadline.';
   }

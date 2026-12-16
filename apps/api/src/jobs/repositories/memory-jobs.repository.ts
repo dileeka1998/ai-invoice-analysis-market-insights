@@ -1,5 +1,7 @@
 import { NewUploadJob } from '../models/upload-job';
-import { JOB_LIST_LIMIT, JobsRepository } from './jobs.repository';
+import type { JobPageDto } from '../dto/job-page.dto';
+import { toPublicJob } from '../mappers/job.mapper';
+import { JobsRepository } from './jobs.repository';
 
 export class MemoryJobsRepository extends JobsRepository {
   private readonly jobs = new Map<string, NewUploadJob>();
@@ -12,11 +14,19 @@ export class MemoryJobsRepository extends JobsRepository {
     return { job: candidate, created: true };
   }
 
-  async listForOwner(ownerId: string) {
-    return [...this.jobs.values()].filter(job => job.ownerId === ownerId)
+  async listForOwner(ownerId: string, query: JobPageDto, now: Date) {
+    const search = query.search?.toLowerCase();
+    const scope = [...this.jobs.values()].filter(job => job.ownerId === ownerId &&
+      (!search || job.filename.toLowerCase().includes(search)) &&
+      (!query.pipeline || job.pipeline === query.pipeline));
+    const hasActive = scope.some(job => ['queued', 'processing'].includes(toPublicJob(job, now).status));
+    const matches = scope.filter(job => !query.status || toPublicJob(job, now).status === query.status)
+      .map(job => ({ ...job, reviewStatus: job.status === 'completed' ? job.reviewStatus ?? 'extracted' : null }))
+      .filter(job => !query.reviewStatus || job.reviewStatus === query.reviewStatus)
       .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime() ||
-        second.id.localeCompare(first.id))
-      .slice(0, JOB_LIST_LIMIT);
+        second.id.localeCompare(first.id));
+    const start = (query.page - 1) * query.pageSize;
+    return { items: matches.slice(start, start + query.pageSize), total: matches.length, hasActive };
   }
 
   async findExtractionForOwner() {

@@ -44,9 +44,9 @@ export default function JobBrief({ brief, ...context }: UploadBriefContext & { b
   if (invalid) return <StandardBrief {...context} />;
 
   return <Context.Provider value={context}>
-    <p className="muted">{brief.source === 'model' ? 'Model-generated layout' : 'Local layout'}</p>
     <Renderer response={brief.response} library={library} onError={errors => {
       if (errors.length > 0) setInvalid(true);
     }} />
+    <small className="layout-origin">{brief.source === 'model' ? 'Model-generated layout' : 'Local layout'}</small>
   </Context.Provider>;
 }
