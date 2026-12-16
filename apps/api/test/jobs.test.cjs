@@ -67,6 +67,19 @@ function view(cookie, suffix = '') {
   return fetch(`${base}/api/upload-jobs${suffix}`, { headers: { Cookie: cookie } });
 }
 
+test('deletes an owner upload and rejects foreign users and origins', { skip: Boolean(workspace) }, async () => {
+  const alice = await signIn('Alice');
+  const bob = await signIn('Bob');
+  const { id } = await (await upload(alice, pdf)).json();
+  const remove = (cookie, source = origin) => fetch(`${base}/api/upload-jobs/${id}`,
+    { method: 'DELETE', headers: { Cookie: cookie, Origin: source } });
+  assert.equal((await remove(bob)).status, 404);
+  assert.equal((await remove(alice, 'http://127.0.0.1:5550')).status, 403);
+  assert.equal((await remove(alice)).status, 204);
+  assert.equal((await view(alice, `/${id}`)).status, 404);
+  assert.equal((await remove(alice)).status, 404);
+});
+
 function brief(cookie, id) {
   return fetch(`${base}/api/upload-jobs/${id}/brief`, { method: 'POST', headers: { Cookie: cookie, Origin: origin } });
 }

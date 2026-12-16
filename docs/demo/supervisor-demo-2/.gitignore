@@ -1,0 +1,5 @@
+# Keep private prediction artifacts, IDs and portal evidence local.
+/predictions/
+/evidence/
+/live-data.js
+**/__pycache__/

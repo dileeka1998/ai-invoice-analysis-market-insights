@@ -13,4 +13,5 @@ export abstract class JobsRepository {
   abstract listForOwner(ownerId: string): Promise<UploadJob[]>;
   abstract findExtractionForOwner(ownerId: string, id: string): Promise<ExtractedInvoice | null>;
   abstract findForOwner(ownerId: string, id: string): Promise<UploadJob | null>;
+  abstract deleteForOwner(ownerId: string, id: string): Promise<'deleted' | 'missing' | 'processing'>;
 }

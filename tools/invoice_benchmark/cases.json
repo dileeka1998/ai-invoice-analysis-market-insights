@@ -1,0 +1,24 @@
+{
+  "dataset": "drew-ipp/invoice-extraction-benchmark",
+  "revision": "446bab08662790cb39457792243bff5704373b95",
+  "manifest_sha256": "85375e5740cfa68aa2133fe00bd7cda90857ccdc0905f92d9db26f6238a65958",
+  "regression": [
+    "tax-exclusive-vat-column-gb",
+    "tax-zero-rated-na",
+    "currency-dual-usd-zar-1",
+    "multipage-3p-na-3",
+    "photo-perspective-moderate",
+    "scan-fax-moderate",
+    "hard-wrong-vat-amount"
+  ],
+  "holdout": [
+    "clean-us-landscape",
+    "tax-withholding-zm",
+    "credit-brackets-gb",
+    "multipage-2p-us-2",
+    "scan-grayscale-scan-severe",
+    "photo-low-res-severe",
+    "handwritten-invoice-book-average-3",
+    "hard-missing-invoice-number-1"
+  ]
+}

@@ -15,15 +15,24 @@ export interface UploadJob {
 export interface ExtractedField {
   id: string;
   label: string;
+  printedLabel?: string;
+  printedValue?: string;
   value: string;
   source: { pageIndex: number; bbox: [number, number, number, number] };
 }
 
+export interface ExtractedLineItem {
+  id: number;
+  fields: ExtractedField[];
+  provenance?: 'pdf_text' | 'image_ocr_retry';
+}
+
 export interface ExtractedInvoice {
   jobId: string;
+  pipeline?: 'ocr-rules' | 'layoutlmv3';
   pageCount: number;
   headerFields: ExtractedField[];
-  lineItems: { id: number; fields: ExtractedField[] }[];
+  lineItems: ExtractedLineItem[];
 }
 
 export function getExtraction(id: string, signal: AbortSignal) {
@@ -37,6 +46,10 @@ export interface JobBriefResponse {
 
 export function getJobs(signal?: AbortSignal) {
   return request<UploadJob[]>('upload-jobs', { signal });
+}
+
+export function deleteUpload(id: string) {
+  return request<void>(`upload-jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export function uploadInvoice(file: File, key: string) {

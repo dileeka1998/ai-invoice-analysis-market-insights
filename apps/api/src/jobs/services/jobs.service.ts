@@ -37,4 +37,10 @@ export class JobsService {
     if (!job) throw new NotFoundException('Upload job unavailable.');
     return toPublicJob(job);
   }
+
+  async remove(ownerId: string, id: string) {
+    const result = await this.jobs.deleteForOwner(ownerId, id);
+    if (result === 'missing') throw new NotFoundException('Upload job unavailable.');
+    if (result === 'processing') throw new ConflictException('Wait for extraction to finish before deleting this upload.');
+  }
 }

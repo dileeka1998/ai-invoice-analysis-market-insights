@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice line items · Supervisor demo 02</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#152e42;font:16px/1.5 "Segoe UI",sans-serif;--ink:#142f44;--teal:#006c64;--muted:#435e71;--line:#d5dee4}
+header{background:#102b40;color:white}header>div,main{max-width:1200px;margin:auto;padding:0 36px}header>div{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:15px}
+.brand{font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:12px}.brand svg{width:36px}.tag{color:#9ae3d4;font:600 12px Consolas,monospace;letter-spacing:.1em}
+nav,.group,.wrap{display:flex;gap:6px;flex-wrap:wrap}button,select,input{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:8px 14px;font-size:15px;font-weight:600}
+button{cursor:pointer}nav button{background:transparent;color:#dce8f0;border:1px solid transparent}nav button[aria-pressed=true]{color:#102b40;background:#d8f4ec}
+button:hover,select:hover{border-color:#2d9187}button[aria-pressed=true]{color:#fff;background:var(--teal);border-color:var(--teal)}
+:focus-visible{outline:3px solid #e6a745;outline-offset:3px}main{padding-block:29px 34px}.kicker{font:600 13px Consolas,monospace;letter-spacing:.09em;color:var(--teal);text-transform:uppercase}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3vw,39px);line-height:1.16;letter-spacing:-.033em;margin:7px 0 9px}h2{font-size:22px;line-height:1.2;letter-spacing:-.02em}h3{font-size:17px}p{color:var(--muted)}.lead{max-width:940px;font-size:17px}
+.panel,article{background:white;border-radius:13px;border:1px solid var(--line);padding:22px 24px;margin-top:18px}.spread{display:flex;align-items:center;justify-content:space-between;gap:13px;flex-wrap:wrap}
+.barRow{display:grid;align-items:center;grid-template-columns:225px 1fr 112px;gap:20px;padding:14px 0;border-bottom:1px solid #e8edf0}.barRow small,small,.fine{display:block;font-size:14px;color:var(--muted);line-height:1.45}.barRow strong{font-size:30px;text-align:right;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.track{border-radius:4px;overflow:hidden;background:repeating-linear-gradient(90deg,#ecf1f4 0%,#ecf1f4 calc(25% - 1px),#cbd7df calc(25% - 1px),#cbd7df 25%);height:24px}.fill{height:100%;border-radius:0 4px 4px 0}
+.axis{display:flex;justify-content:space-between;color:#577084;font-size:12px;margin:8px 132px 0 245px}
+.note{background:#e1f1ed;border-left:4px solid #007366;border-radius:3px;padding:13px 17px;margin:15px 0 0;line-height:1.5;color:#153e41}
+.yellow{background:#fff2d9;border-color:#b27812;color:#59410c}.pair,.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.trio{grid-template-columns:repeat(3,minmax(0,1fr))}article p,h2+p,.fine{margin-top:9px}
+a{color:#00675f;text-underline-offset:3px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}td,th{text-align:right;border-bottom:1px solid #e1e8ec;padding:10px 9px}td:first-child,th:first-child{text-align:left}th{color:#38566a}tbody tr:last-child td{border:0}.sel{font-weight:700;background:#e4f3ef}details{margin-top:16px}summary{cursor:pointer;font-weight:650;color:var(--teal)}.scroll{overflow:auto}code{font:14px Consolas,monospace;overflow-wrap:anywhere}footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:23px;padding-top:14px;border-top:1px solid #cbd8df;font-size:14px;color:var(--muted)}
+.pill{color:#00665d;font-size:13px;font-weight:700;letter-spacing:.06em}.trio h2{margin-top:7px}.trio article{padding:18px}.ex{font:16px/1.65 Consolas,monospace;white-space:pre;overflow:auto;background:#f1f5f6;border-radius:8px;padding:18px 22px;color:#173947}
+#cases{align-items:center;gap:10px}label{font-size:14px;font-weight:600}input[type=number]{width:88px}.sheet{display:block;width:100%;max-height:315px;margin:13px 0 10px;background:#f4f6f7;border-radius:6px}.legend{display:flex;flex-wrap:wrap;gap:10px 19px;margin-top:13px;font-size:14px}.dot{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}.frow{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}.frow:last-child{border:0}.frow a{word-break:break-word}
+#panes article{margin-top:14px}.spacer{height:16px}.sub{margin-top:14px}
+@media(max-width:890px){header>div{display:block}nav{margin-top:10px}header>div,main{padding-inline:16px}.barRow{grid-template-columns:165px 1fr 85px;gap:10px}.barRow strong{font-size:23px}.axis{margin:8px 95px 0 175px}.trio,.pair{grid-template-columns:1fr}.panel{padding:16px}}
+@media(max-width:570px){.barRow{grid-template-columns:1fr 85px}.track{grid-row:2;grid-column:1/-1}.axis{margin-inline:0}nav button{padding:7px 9px}.lead{font-size:15px}}
+@media print{header,footer,.group,button,#cases,summary{display:none!important}body{background:white}main{padding:0}.panel,article{break-inside:avoid}*{print-color-adjust:exact}details:not([open])>*{display:block}.trio{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body>
+<header><div><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#9ae3d4" stroke-width="2.2"><rect x="5" y="3" width="30" height="34" rx="4"/><path d="M11 11h12M11 18h18M11 24h18M11 30h9M24 16v16"/></svg><div>Invoice extraction<br><span class="tag">DOCILE &nbsp; / &nbsp; TASK 2</span></div></div>
+<nav aria-label="Demo views"><button data-view="results">Results</button><button data-view="methods">How it works</button><button data-view="viewer">Inspect predictions</button><button data-view="sources">Evidence</button></nav></div></header>
+<main>
+<noscript>Use the README and research guide for the offline score tables and methods.</noscript>
+<div class="note yellow" id="missing" hidden>Aggregate view. Individual predictions and private evidence stay local. You can explore all scores, swap fictional invoice rows and read the <a href="handbook.html#walkthrough">walkthrough</a>.</div>
+<section id="results">
+<div class="kicker">01 &nbsp; / &nbsp; Blind test · 1,000 documents</div>
+<h1>Can the system read an unfamiliar layout?</h1>
+<p class="lead">Line item recognition asks which fields appear, where they are, and which invoice row they belong to. Select one test group to compare all three systems.</p>
+<div class="panel">
+<div class="spread"><div class="group" id="cohort"><button data-cohort="zero_shot">Zero-shot</button><button data-cohort="all">Full test</button><button data-cohort="few_shot">Few-shot</button><button data-cohort="many_shot">Many-shot</button></div>
+<div class="group" id="metric"><button data-metric="f1">Micro-F1</button><button data-metric="ap">AP</button></div></div>
+<p class="fine" id="context"></p>
+<div id="chart" aria-live="polite"></div><div class="axis"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+<div class="note" id="takeaway"></div>
+<p class="fine">Same blind test, different output coverage. The first two submitted four field types. The ensemble emitted 17. The 600-update checkpoint also has an external-pretraining restriction. <a href="#sources">See evidence and limitations</a>.</p>
+</div>
+<div class="pair"><article><div class="pill">READING THE SCORE</div><h2 id="metricTitle">Micro-F1</h2><p id="metricNote"></p></article>
+<article><div class="pill">DEVELOPMENT VS TEST</div><h2>75.77% validation · 72.16% test</h2><p>The ensemble fell 2.84 points short of the 75% full-test goal. Its validation date-splitting gain came from one familiar layout.</p></article></div>
+<details class="panel" open><summary>All portal scores · F1 and average precision (%)</summary><div class="scroll"><table><thead><tr><th>Group</th><th>Rules F1</th><th>Rules AP</th><th>600 F1</th><th>600 AP</th><th>Ensemble F1</th><th>Ensemble AP</th></tr></thead><tbody id="overview"></tbody></table></div></details>
+</section>
+<section id="methods" hidden>
+<div class="kicker">02 &nbsp; / &nbsp; From a page to a line item</div>
+<h1>Seeing a number is only the first step</h1>
+<p class="lead">Optical character recognition (OCR) turns page images into words and locations. Extraction determines what each word means. The row links tell us which item was purchased.</p>
+<div class="pair"><article><h2>A fictional invoice</h2><div class="ex">DESCRIPTION    QTY    PRICE    TOTAL
+Notebook         2     4.50     9.00
+Folder           1     6.00     6.00</div><small>Illustration only. No private invoice image is included.</small></article>
+<article><h2>Why grouping affects F1</h2><p>Suppose we find all eight fields in exactly the right locations but swap the two amount fields between rows.</p><div class="group sub"><button id="swap">Swap the amounts</button></div><div id="math" class="note" aria-live="polite"></div></article></div>
+<div class="trio">
+<article><div class="pill">01 &nbsp; / &nbsp; BASELINE</div><h2>OCR + rules</h2><p>Align words into rows, look for headings, then read values under each column. The rules can join a wrapped description.</p><p><b>Why choose it?</b> It is transparent, fast and needs no task-specific training. It shows what fixed logic can recover from the same OCR.</p><p><b>Failure mode</b> Unrecognized column headings can suppress an entire table. The rules returned no fields on 819 test documents.</p></article>
+<article><div class="pill">02 &nbsp; / &nbsp; FINE-TUNING</div><h2>LayoutLMv3</h2><p>Read the words, their 2D positions and the page image. Train the model to tag the beginning and continuation of a field. Assemble spans and rows.</p><p><b>Why 600 updates?</b> It achieved the best local line-item F1 among 300, 600 and 1,200 updates. We froze the selection before blind inference.</p><p><b>Scope</b> This historical model used Microsoft base weights. DocILE excludes their external document pretraining.</p></article>
+<article><div class="pill">03 &nbsp; / &nbsp; ENSEMBLE</div><h2>Two frozen models</h2><p>RoBERTa proposes fields and rows. Keep scores of 0.99 or higher. Below that, require matching LayoutLMv3 type, page and OCR character positions.</p><p><b>What changed?</b> The organizer checkpoints stay fixed. Rules handle wrapped descriptions, schedule dates, SPOTS quantities and stacked dates in priced rows.</p><p><b>Scope</b> The ensemble uses a different LayoutLMv3 checkpoint from the 600-update experiment.</p></article>
+</div>
+<div class="note">On the same 124 local unseen-layout documents, adding the agreement exception raised F1 from 47.96% to 49.80% with other corrections fixed. This isolates a prediction rule within the ensemble.</div>
+</section>
+<section id="viewer" hidden>
+<div class="kicker">03 &nbsp; / &nbsp; Offline replay · all 1,000 test IDs</div>
+<h1>Compare the same page across methods</h1>
+<p class="lead">These outlines show the exported field locations. Hover over a box for its predicted type and row. Blank space represents areas without predictions. The test labels are hidden.</p>
+<div class="panel">
+<div class="wrap" id="cases"><label for="doc">Document</label><input id="doc" type="number" min="1" max="1000" value="8"><button id="prev" aria-label="Previous document">←</button><button id="next" aria-label="Next document">→</button><label for="page">Page</label><select id="page"></select><button id="common">All three · 008</button><button id="diff">Date split · 035</button><button id="another">Next changed file</button></div>
+<div class="spread sub"><div class="group"><button data-arm="4">Final · priced</button><button data-arm="3">Control · SPOTS</button></div><label><input type="checkbox" id="four"> Show only the four shared types</label></div>
+<div class="legend" id="legend"></div></div>
+<div id="panes" class="trio"></div><div id="exampleNote" class="note"></div>
+<p class="fine">Document numbers follow sorted test IDs. The maps use normalized export coordinates rounded to four decimals. Page numbers start at 1 here and at 0 in JSON. Row numbers are local to each method. The shared-type filter only changes the display. You cannot calculate test F1 by counting boxes.</p>
+</section>
+<section id="sources" hidden>
+<div class="kicker">04 &nbsp; / &nbsp; Evidence for the supervisor</div>
+<h1>Which claims can we verify?</h1>
+<p class="lead">DocILE includes real business documents from two US public collections. Human annotators recorded fields, locations, text and row links. The team reports about 2,500 hours of annotation and verification.</p>
+<div class="trio">
+<article><div class="pill">5,180 TRAINING</div><h2>Model development</h2><p>The project used a subset for fitting and separate tuning documents. The baseline rules had no supervised weight updates.</p></article>
+<article><div class="pill">500 VALIDATION</div><h2>Local scoring</h2><p>Labels are available. The ensemble's 7,694 true positives, 1,972 false positives and 2,949 missed fields give 75.77% micro-F1. We inspected these results while developing rules.</p></article>
+<article><div class="pill">1,000 BLIND TEST</div><h2>Portal scoring</h2><p>The four JSON files contain exactly the same 1,000 IDs. None overlap train or validation by ID. Local test annotations contain only metadata. RRC computes the test scores.</p></article>
+</div>
+<div class="pair"><article><h2>Prediction files</h2><p id="fileHelp">Open the folders for the original JSONs or click a filename to inspect the file. Each row below describes a separate file.</p><div id="fileLinks" class="sub"></div><small class="sub">03 is an unscored test control. 04 is the intended final file. No portal re-upload is needed to demonstrate these results.</small></article>
+<article><h2>Recorded evidence</h2>
+<div id="privateEvidence">
+<p><a target="_blank" href="evidence/01-original/rules-official-scores.json">Rules score record</a> · <a target="_blank" href="evidence/01-original/layoutlmv3-official-scores.json">600-update score record</a></p>
+<p><a target="_blank" href="evidence/02-ensemble/portal-140390.png">Portal screenshot</a> · <a target="_blank" href="evidence/02-ensemble/ensemble-official-scores.json">Transcribed scores</a> · <a target="_blank" href="https://rrc.cvc.uab.es/?ch=26&amp;com=evaluation&amp;view=method_info&amp;task=2&amp;m=140390">Private portal</a></p>
+<p><a target="_blank" href="evidence/02-ensemble/full-validation.json">Validation report</a> · <a target="_blank" href="evidence/02-ensemble/summary.json">Test export counts</a> · <a target="_blank" href="evidence/checksums.sha256">Checksums</a></p>
+</div>
+<p><a href="handbook.html#evidence">Score audit and study limitations</a></p>
+<p><a target="_blank" href="https://arxiv.org/pdf/2302.05658#page=14">DocILE paper, Table 3</a> · <a target="_blank" href="https://docile.rossum.ai/static/docile_rules_and_prize_eligibility.pdf">Benchmark rules</a> · <a target="_blank" href="https://github.com/rossumai/docile#predictions-format-and-running-evaluation">Scoring protocol</a></p></article></div>
+<div class="note yellow"><b>Scope matters.</b> The historical 600-update method used externally pretrained Microsoft weights. DocILE excludes those weights from compliant comparisons. The ensemble uses the organizers’ DocILE LayoutLMv3 and RoBERTa releases. None of these four files contains extracted text. A 0% text check cannot measure transcription quality here.</div>
+<article><h2>How expensive was the improvement?</h2><p>The earlier 1,000-document exports took 124.055 seconds for rules and 1,653.944 seconds for the 600-update method. The later 16 minute 20 second run covered the RoBERTa test loop only. LayoutLMv3 predictions were reused. End-to-end ensemble runtime and peak memory still require matched measurements.</p></article>
+</section>
+<footer><span>Supervisor demo 02 &nbsp; / &nbsp; DocILE LIR &nbsp; · &nbsp; 16 December 2026</span><span><a href="handbook.html#walkthrough" target="_blank">Runbook</a> &nbsp; · &nbsp; <a href="handbook.html#research" target="_blank">Research guide</a> &nbsp; · &nbsp; <a href="handbook.html#evidence" target="_blank">Score audit</a> &nbsp; · &nbsp; Private research copy</span></footer>
+</main>
+<script src="live-data.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), all=q=>Array.from(document.querySelectorAll(q));
+// Aggregate portal figures from EVIDENCE.md are available without the private replay.
+const data=window.DEMO || {scores:[
+ {all:{f1:11.30,ap:4.08},zero_shot:{f1:7.17,ap:2.81},few_shot:{f1:5.33,ap:1.78},many_shot:{f1:14.25,ap:5.25}},
+ {all:{f1:31.04,ap:14.02},zero_shot:{f1:29.96,ap:12.80},few_shot:{f1:30.37,ap:12.87},many_shot:{f1:31.72,ap:14.97}},
+ {all:{f1:72.16,ap:59.11},zero_shot:{f1:65.73,ap:53.54},few_shot:{f1:57.48,ap:36.78},many_shot:{f1:78.14,ap:66.47}}
+]};
+const titles=['OCR + rules','LayoutLMv3 · 600','Final ensemble'];
+const names={zero_shot:'Zero-shot',all:'Full test',few_shot:'Few-shot',many_shot:'Many-shot'};
+const captions={zero_shot:'No labelled examples of the layout in training or validation.',all:'All 1,000 test documents, pooled across layouts.',few_shot:'One to three labelled examples of the layout in training and validation combined.',many_shot:'Four or more labelled examples of the layout in training and validation combined.'};
+let cohort='zero_shot',metric='f1',arm=4,swapped=false;
+const select=(k,v)=>all('[data-'+k+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[k]===String(v))));
+function route(){
+ const id=location.hash.slice(1),section=['methods','viewer','sources'].includes(id)?id:'results';
+ all('main>section').forEach(s=>s.hidden=s.id!==section);
+ select('view',section);window.scrollTo(0,0);
+}
+all('[data-view]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.view;route()});
+window.addEventListener('hashchange',route);
+function chart(){
+ select('cohort',cohort);select('metric',metric);
+ const values=data.scores.map(s=>s[cohort][metric]),colors=['#68788b','#315aa8','#00736a'];
+ $('context').textContent=names[cohort]+' · '+captions[cohort];
+ $('chart').innerHTML=values.map((v,i)=>'<div class="barRow"><div><b>'+titles[i]+'</b><small>'+['Fixed extraction rules','Historical research run','RoBERTa + LayoutLMv3'][i]+'</small></div><div class="track"><div class="fill" style="width:'+v+'%;background:'+colors[i]+'"></div></div><strong style="color:'+colors[i]+'">'+v.toFixed(2)+'%</strong></div>').join('');
+ $('takeaway').textContent='Across the two four-field systems, the 600-update run led rules by '+(values[1]-values[0]).toFixed(2)+' percentage points on '+names[cohort].toLowerCase()+' '+(metric==='ap'?'AP.':'F1.');
+ $('metricTitle').textContent=metric==='f1'?'Micro-F1 · field and row matching':'AP · average precision';
+ $('metricNote').textContent=metric==='f1'?'Pool field matches, extras and misses across the cohort. A score of '+values[2].toFixed(2)+'% does not mean that percentage of invoices was entirely correct.':'AP summarizes precision and recall as predictions are considered in confidence order. It differs from precision at one cutoff.';
+ $('overview').innerHTML=Object.keys(names).map(k=>'<tr class="'+(k===cohort?'sel':'')+'"><td>'+names[k]+'</td>'+data.scores.map(s=>'<td>'+s[k].f1.toFixed(2)+'</td><td>'+s[k].ap.toFixed(2)+'</td>').join('')+'</tr>').join('');
+}
+all('[data-cohort]').forEach(b=>b.onclick=()=>{cohort=b.dataset.cohort;chart()});
+all('[data-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.metric;chart()});
+function toy(){ $('math').textContent=swapped?'6 matches, 2 extra, 2 missed. F1 = 12 / 16 = 75%.':'8 matches, 0 extra, 0 missed. F1 = 16 / 16 = 100%.'; $('swap').textContent=swapped?'Restore the correct rows':'Swap the amounts'; }
+$('swap').onclick=()=>{swapped=!swapped;toy()};
+if (!data.docs) {
+ $('missing').hidden=false;
+ $('privateEvidence').hidden=true;
+ $('fileHelp').textContent='The four exports cover the same 1,000 test documents. See the prediction summary for field counts.';
+ $('fileLinks').innerHTML='<a href="#viewer">View prediction summary</a>';
+ all('[data-view]').find(b=>b.dataset.view==='viewer').textContent='Prediction summary';
+ $('viewer').innerHTML=`
+  <div class="kicker">03 &nbsp; / &nbsp; Aggregate results</div>
+  <h1>How much did each system predict?</h1>
+  <p class="lead">Each export covers 1,000 documents. A higher field count can include more errors. Only the evaluator can determine correctness.</p>
+  <div class="panel scroll"><table><thead><tr><th>Export</th><th>Fields</th><th>Types</th><th>Empty documents</th></tr></thead>
+  <tbody><tr><td>01 · OCR + rules</td><td>2,289</td><td>4</td><td>819</td></tr>
+  <tr><td>02 · LayoutLMv3, 600 updates</td><td>26,181</td><td>4</td><td>31</td></tr>
+  <tr><td>03 · Ensemble with SPOTS</td><td>21,675</td><td>17</td><td>85</td></tr>
+  <tr><td>04 · Ensemble with guarded date splitting</td><td>21,744</td><td>17</td><td>85</td></tr></tbody></table></div>
+  <p>The date rule added 69 fields across ten documents. Export 03 has no recorded test score, so we cannot infer a test F1 gain from the difference.</p>
+  <a href="#methods">Try the fictional row example</a>`;
+} else {
+const colors={'description':'#2861ac','quantity':'#007663','unit price gross':'#9445ac','amount gross':'#ae4b09','date':'#c4234a','other':'#596878'};
+const palette=Object.keys(colors);
+$('legend').innerHTML=palette.map(k=>'<span><i class="dot" style="background:'+colors[k]+'"></i>'+k+'</span>').join('');
+const pad=i=>String(i).padStart(3,'0');
+const changes=data.docs.flatMap((d,i)=>d[4]?[i+1]:[]);
+let current=8;
+function choose(v){
+ current=Math.min(data.docs.length,Math.max(1,Math.floor(Number(v))||1));$('doc').value=current;
+ $('page').innerHTML=Array.from({length:data.docs[current-1][0]},(_,i)=>'<option value="'+i+'">'+(i+1)+'</option>').join('');
+ render();
+}
+function render(){
+ select('arm',arm);
+ const doc=data.docs[current-1],page=Number($('page').value);
+ $('panes').innerHTML=[1,2,arm].map((a,i)=>{
+  const fs=(doc[a]||doc[3]).filter(f=>f[0]===page&&(!$('four').checked||palette.slice(0,4).includes(data.types[f[2]])));
+  const rects=fs.map(([p,row,t,x,y,r,b])=>{
+   const type=data.types[t],color=colors[type]||colors.other;
+   return '<rect x="'+x+'" y="'+y+'" width="'+Math.max(2,r-x)+'" height="'+Math.max(2,(b-y))+'" fill="'+color+'" fill-opacity=".36" stroke="'+color+'" stroke-width="14"><title>'+type+' · row '+row+'</title></rect>';
+  }).join('');
+  const title=a===3?'Ensemble · SPOTS':titles[i];
+  return '<article><h3>'+title+'</h3><small>'+fs.length+' fields · '+new Set(fs.map(f=>f[1])).size+' row IDs on this page</small><svg class="sheet" aria-label="'+title+' predicted fields" viewBox="0 0 820 1060" role="img"><rect width="820" height="1060" fill="#fff" stroke="#9eaeb9" stroke-width="5"/><g transform="scale(.082 .106)">'+rects+'</g>'+(!fs.length?'<text x="410" y="530" text-anchor="middle" fill="#596878" font-size="42">No fields shown</text>':'')+'</svg><small>'+palette.map(k=>{const n=fs.filter(f=>(colors[data.types[f[2]]]?data.types[f[2]]:'other')===k).length;return n?n+' '+k:''}).filter(Boolean).join(' · ')+'</small></article>';
+ }).join('');
+ $('exampleNote').textContent='Document '+pad(current)+' · '+(doc[4]?'On this whole document the price-guarded split added '+(doc[4].length-doc[3].length)+' date fields. Toggle the control to compare.':'The two ensemble files agree on this document.')+' The maps show predictions only. The portal did not supply a per-document score or a shot label here.';
+}
+$('doc').onchange=()=>choose($('doc').value);$('page').onchange=render;$('four').onchange=render;
+$('prev').onclick=()=>choose(current-1);$('next').onclick=()=>choose(current+1);
+$('common').onclick=()=>{ $('four').checked=false;choose(8) };
+$('diff').onclick=()=>{ $('four').checked=false;arm=4;choose(35) };
+$('another').onclick=()=>{$('four').checked=false;choose(changes.find(i=>i>current)||changes[0])};
+all('[data-arm]').forEach(b=>b.onclick=()=>{arm=+b.dataset.arm;render()});
+$('fileLinks').innerHTML=data.paths.map((path,i)=>'<div class="frow"><a target="_blank" href="'+path+'">0'+(i+1)+' &nbsp; '+path.split('/').pop()+'</a><span>'+data.docs.reduce((sum,d)=>sum+(d[i+1]||d[3]).length,0).toLocaleString('en-US')+'</span></div>').join('');
+choose(8);
+}
+chart();toy();route();
+</script></body></html>

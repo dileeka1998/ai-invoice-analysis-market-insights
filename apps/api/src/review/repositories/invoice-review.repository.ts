@@ -44,7 +44,7 @@ export class InvoiceReviewRepository {
       `, [jobId, revision, ownerId, createdAt, JSON.stringify(snapshot), JSON.stringify(changes)]);
       return {
         extracted: current.extracted, snapshot,
-        history: [{ revision, createdAt: createdAt.toISOString(), changes }, ...current.history].slice(0, 20),
+        history: [{ revision, actorId: ownerId, createdAt: createdAt.toISOString(), changes }, ...current.history].slice(0, 20),
       };
     });
   }
@@ -55,16 +55,21 @@ export class InvoiceReviewRepository {
   }
 
   private async load(manager: EntityManager, ownerId: string, jobId: string, lock = false): Promise<ReviewData> {
+    if (lock) {
+      const [job] = await manager.query(`
+        SELECT id FROM upload_jobs WHERE id = ? AND owner_id = ? AND status = 'completed' FOR UPDATE
+      `, [jobId, ownerId]);
+      if (!job) throw new NotFoundException('Invoice review unavailable.');
+    }
     const [row] = await manager.query<{ record: ExtractedInvoice }[]>(`
       SELECT extracted.record FROM extracted_invoices extracted
       INNER JOIN upload_jobs job ON job.id = extracted.job_id
       WHERE job.id = ? AND job.owner_id = ? AND job.status = 'completed'
-      ${lock ? 'FOR UPDATE' : ''}
     `, [jobId, ownerId]);
     if (!row) throw new NotFoundException('Invoice review unavailable.');
 
     const history = await manager.query<ReviewRevision[]>(`
-      SELECT revision, DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS createdAt, changes
+      SELECT revision, actor_id AS actorId, DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS createdAt, changes
       FROM invoice_review_revisions WHERE job_id = ?
       ORDER BY revision DESC LIMIT 20
     `, [jobId]);

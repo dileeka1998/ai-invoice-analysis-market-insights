@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile,
+  Controller, Delete, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile,
   UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -27,6 +27,14 @@ export class JobsController {
   @Header('Cache-Control', 'no-store')
   detail(@Req() request: SignedInRequest, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
     return this.jobs.detail(request.session.userId, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(OriginGuard)
+  remove(@Req() request: SignedInRequest, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
+    return this.jobs.remove(request.session.userId, id);
   }
 
   @Get(':id/extraction')
