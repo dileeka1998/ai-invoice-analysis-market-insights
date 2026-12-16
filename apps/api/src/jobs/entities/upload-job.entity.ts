@@ -9,6 +9,8 @@ export const uploadJobEntity = new EntitySchema<NewUploadJob>({
     ownerId: { name: 'owner_id', type: 'varchar', length: 36 },
     idempotencyKey: { name: 'idempotency_key', type: 'char', length: 36 },
     filename: { type: 'varchar', length: 200 },
+    pipeline: { type: 'varchar', length: 16, nullable: true },
+    compareMethods: { name: 'compare_methods', type: 'boolean', default: false },
     mediaType: { name: 'media_type', type: 'varchar', length: 32 },
     byteLength: { name: 'byte_length', type: 'int', unsigned: true },
     sha256: { type: 'char', length: 64 },

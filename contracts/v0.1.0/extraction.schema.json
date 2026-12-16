@@ -100,7 +100,8 @@
         "name": {
           "enum": [
             "ocr_rules",
-            "layoutlmv3"
+            "layoutlmv3",
+            "ensemble"
           ]
         },
         "version": {

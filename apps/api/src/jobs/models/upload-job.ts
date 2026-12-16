@@ -1,3 +1,4 @@
+export type Pipeline = 'ocr-rules' | 'layoutlmv3' | 'ensemble';
 export type MediaType = 'application/pdf' | 'image/png' | 'image/jpeg';
 export type JobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
@@ -5,6 +6,8 @@ export interface UploadJob {
   id: string;
   ownerId: string;
   idempotencyKey: string;
+  pipeline: Pipeline | null;
+  compareMethods: boolean;
   filename: string;
   mediaType: MediaType;
   byteLength: number;

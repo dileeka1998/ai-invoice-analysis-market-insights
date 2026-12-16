@@ -55,17 +55,53 @@ async function signIn(name) {
   return response.headers.get('set-cookie').split(';')[0];
 }
 
-function upload(cookie, data, key = randomUUID(), { filename = 'invoice.pdf', source = origin } = {}) {
+function upload(cookie, data, key = randomUUID(), { filename = 'invoice.pdf', source = origin, headers = {} } = {}) {
   const body = new FormData();
   body.append('file', new Blob([data], { type: 'application/pdf' }), filename);
   return fetch(`${base}/api/upload-jobs`, {
-    method: 'POST', headers: { Cookie: cookie, Origin: source, 'Idempotency-Key': key }, body,
+    method: 'POST', headers: { Cookie: cookie, Origin: source, 'Idempotency-Key': key, ...headers }, body,
   });
 }
 
 function view(cookie, suffix = '') {
   return fetch(`${base}/api/upload-jobs${suffix}`, { headers: { Cookie: cookie } });
 }
+
+test('only accepts configured methods and binds comparison options to retry keys', { skip: Boolean(workspace) }, async t => {
+  const prior = { ...process.env };
+  t.after(() => {
+    for (const key of ['EXTRACTION_PIPELINE', 'LAYOUTLMV3_CHECKPOINT']) {
+      if (prior[key] === undefined) delete process.env[key];
+      else process.env[key] = prior[key];
+    }
+  });
+  const alice = await signIn('Alice');
+  const key = randomUUID();
+  const send = (name, compare = 'false') => upload(alice, pdf, key, {
+    headers: { 'X-Extraction-Pipeline': name, 'X-Compare-Methods': compare },
+  });
+  process.env.EXTRACTION_PIPELINE = 'ocr-rules';
+  assert.equal((await view('', '/pipelines')).status, 401);
+  assert.equal((await send('ensemble')).status, 400);
+  assert.equal((await send('ocr-rules', 'true')).status, 400);
+  process.env.EXTRACTION_PIPELINE = 'ensemble';
+  delete process.env.LAYOUTLMV3_CHECKPOINT;
+  assert.equal((await send('layoutlmv3')).status, 400);
+  process.env.LAYOUTLMV3_CHECKPOINT = 'test.safetensors';
+  assert.deepEqual(await (await view(alice, '/pipelines')).json(), {
+    pipelines: ['ocr-rules', 'layoutlmv3', 'ensemble'], defaultPipeline: 'ensemble', canCompare: true,
+  });
+  assert.equal((await send('unknown')).status, 400);
+  assert.equal((await send('ensemble', 'yes')).status, 400);
+  const created = await send('ensemble', 'true');
+  assert.equal(created.status, 201);
+  const job = await created.json();
+  assert.equal(job.pipeline, 'ensemble');
+  assert.equal(job.compareMethods, true);
+  assert.equal((await send('ensemble', 'true')).status, 200);
+  assert.equal((await send('layoutlmv3', 'true')).status, 409);
+  assert.equal((await send('ensemble')).status, 409);
+});
 
 test('deletes an owner upload and rejects foreign users and origins', { skip: Boolean(workspace) }, async () => {
   const alice = await signIn('Alice');

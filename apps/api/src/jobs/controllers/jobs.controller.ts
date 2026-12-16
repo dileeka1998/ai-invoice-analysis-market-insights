@@ -23,6 +23,12 @@ export class JobsController {
     return this.jobs.list(request.session.userId);
   }
 
+  @Get('pipelines')
+  @Header('Cache-Control', 'no-store')
+  pipelines() {
+    return this.jobs.capabilities();
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   detail(@Req() request: SignedInRequest, @Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
@@ -50,11 +56,13 @@ export class JobsController {
   async upload(
     @Req() request: SignedInRequest,
     @Headers('idempotency-key') rawKey: string | undefined,
+    @Headers('x-extraction-pipeline') pipeline: string | undefined,
+    @Headers('x-compare-methods') compare: string | undefined,
     @UploadedFile() file: UploadedInvoice | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
     const key = await new ParseUUIDPipe({ version: '4' }).transform(rawKey ?? '', { type: 'custom' });
-    const { job, created } = await this.jobs.enqueue(request.session.userId, key.toLowerCase(), file);
+    const { job, created } = await this.jobs.enqueue(request.session.userId, key.toLowerCase(), file, pipeline, compare);
     response.status(created ? 201 : 200);
     return job;
   }
