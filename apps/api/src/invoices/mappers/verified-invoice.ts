@@ -10,7 +10,7 @@ const symbolCodes: Record<string, string[]> = {
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-function clean(value: string) {
+export function clean(value: string) {
   return value.normalize('NFKC').trim().replace(/\s+/g, ' ');
 }
 
@@ -103,6 +103,11 @@ export function project(source: VerifiedSource) {
   return { invoice, rows: review.lineItems };
 }
 
+function isUnitField(field: ReviewField) {
+  if (!field.custom) return field.label === 'line_item_units_of_measure';
+  return field.custom.scope === 'line_item' && /^(?:unit|uom|unit of measure)$/i.test(clean(field.custom.printedLabel));
+}
+
 export function normalizedRows({ rows, invoice }: ReturnType<typeof project>) {
   return rows.map(row => {
     const fields = row.fields.filter(f => f.value.trim() && !f.custom);
@@ -113,7 +118,8 @@ export function normalizedRows({ rows, invoice }: ReturnType<typeof project>) {
     const amount = one(totals.map(total => total.value));
     const rowCurrency = resolveCurrency([...prices, ...totals], codes, invoice.currency);
     const description = single(fields, 'line_item_description');
-    const unit = single(fields, 'line_item_units_of_measure');
+    // The reviewer can supply an explicit unit through the existing custom column editor.
+    const unit = one(row.fields.filter(f => f.value.trim() && isUnitField(f)).map(f => clean(f.value)));
     const quantity = one(fields.filter(f => f.label === 'line_item_quantity').map(f => decimal(clean(f.value))));
     // Surface unparsed, competing and additional values without assigning them to a guessed column.
     const displayed = new Map([
@@ -121,7 +127,7 @@ export function normalizedRows({ rows, invoice }: ReturnType<typeof project>) {
       ['line_item_quantity', quantity], ['line_item_unit_price_gross', unitPrice],
       ['line_item_amount_gross', amount], ['line_item_currency', rowCurrency && (amount || unitPrice)],
     ]);
-    const otherFields = row.fields.filter(f => f.value.trim() && (f.custom || !displayed.get(f.label)))
+    const otherFields = row.fields.filter(f => f.value.trim() && (isUnitField(f) ? !unit : f.custom || !displayed.get(f.label)))
       .map(f => ({ id: f.id, label: f.label, printedLabel: f.custom?.printedLabel ?? f.printedLabel, value: f.value }));
     return { id: row.id, description, quantity, unit, currency: rowCurrency, unitPrice, amount, otherFields };
   });

@@ -3,6 +3,7 @@ import type { User } from '../features/auth/api/session';
 import type { UploadDetail } from '../features/jobs/api/jobs';
 import type { Invoice } from '../features/invoices/api/invoices';
 import { InvoiceWorkspace } from '../features/invoices/components/InvoiceWorkspace';
+import { AnalyticsWorkspace } from '../features/analytics/components/AnalyticsWorkspace';
 import { UploadWorkspace } from '../features/jobs/components/UploadWorkspace';
 import { Brand } from '../shared/ui/Brand';
 import './workspace.css';
@@ -14,7 +15,7 @@ interface WorkspaceProps {
 }
 
 export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps) {
-  const [view, setView] = useState<'invoices' | 'uploads'>('invoices');
+  const [view, setView] = useState<'invoices' | 'uploads' | 'analytics'>('invoices');
   const [reviewDirty, setReviewDirty] = useState(false);
   const [detail, setDetail] = useState<UploadDetail>();
   const [source, setSource] = useState<Invoice>();
@@ -70,6 +71,12 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
               openDetail();
               setView('uploads');
             }}>Uploads</button>
+          <button type="button" className="nav-item" aria-current={view === 'analytics' ? 'page' : undefined}
+            onClick={() => {
+              if (!canLeaveReview()) return;
+              openDetail();
+              setView('analytics');
+            }}>Analytics</button>
         </nav>
         <section className="user" aria-label="Signed-in user">
           <strong>{user.name}</strong>
@@ -81,6 +88,7 @@ export function Workspace({ user, onSignOut, onSessionExpired }: WorkspaceProps)
     </aside>
     {view === 'invoices' ? <InvoiceWorkspace onSessionExpired={onSessionExpired} source={source}
       onReviewDirty={setReviewDirty} onSource={invoice => { setSource(invoice); setSidebarExpanded(false); }} />
+      : view === 'analytics' ? <AnalyticsWorkspace onSessionExpired={onSessionExpired} />
       : <UploadWorkspace onSessionExpired={onSessionExpired} onReviewDirty={setReviewDirty}
         detail={detail} onDetailChange={openDetail} />}
   </div>;

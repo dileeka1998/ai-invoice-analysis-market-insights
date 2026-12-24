@@ -1,0 +1,70 @@
+# APP-08 · Verified invoice analytics
+
+Phase 3.1 implements CANVAS-01, the calculation layer for the interactive canvas. Phase 3.2 adds the manual dashboard and charts in CANVAS-02. The authenticated API computes reports from the same current review revisions as the [verified invoice register](VERIFIED_INVOICES.md). No model or external provider performs calculations.
+
+## Demonstrate the dashboard
+
+1. Sign in and open **Analytics**. Compare **Verified invoices** with **Included in spending**. Expand **Spending exclusions** to see unresolved fields. An invoice can have several issues, so the reason counts can exceed the number excluded.
+2. Select a supplier in the chart or table to filter the dashboard. Choose a currency or an inclusive issue date range. Use **Clear filters** to return to all verified records. A date filter omits undated invoices even from the exclusion counts.
+3. Hover over, tap or focus a bar to read its value. Each spending currency has its own total and charts. Bars use independent scales and show observed periods only. A dash indicates no eligible amount. A recorded zero is displayed as zero. **Tables** shows every observation and exact amount for the same selection.
+4. Check **Invoice volume** for dated invoices that may lack a usable total. Under **Unit prices**, select a product, supplier, unit and currency together. A line in another currency can qualify even when its parent invoice falls outside the currency filter. Price exclusions count rows, plus invoices without line items when no currency filter applies.
+5. After saving and verifying a review, use **Refresh** to fetch current data. The manual dashboard does not save the view. OpenUI commands, source drill-down and export are separate follow-up work.
+
+The dashboard calls `GET /api/analytics/dashboard` once per selection. It accepts only the shared supplier, currency and date filters and resolves all panels from the same verified records. Filter menus include options from the full signed-in register, including row currencies. The server returns exact totals, breakdowns, volume, price observations and aggregate exclusion counts. Use the individual endpoints below for source revisions.
+
+## Try the reports
+
+Sign in to the local application. Open a report in another tab on the same host and port. For the current demo, use [supplier spending](http://127.0.0.1:18086/api/analytics?metric=supplier-spend), [monthly spending](http://127.0.0.1:18086/api/analytics?metric=monthly-spend), [invoice volume](http://127.0.0.1:18086/api/analytics?metric=invoice-volume) or [product prices](http://127.0.0.1:18086/api/analytics?metric=product-prices). Substitute the configured web port for another installation.
+
+The endpoint is `GET /api/analytics`. Supply exactly one `metric`. The server derives the owner from the session, rejects unknown arguments and sends `Cache-Control: no-store`. Reports cover the entire filtered selection, including records beyond the first invoice page.
+
+| Metric | One point represents | Eligibility |
+| --- | --- | --- |
+| `supplier-spend` | Sum of reviewed gross invoice totals for a supplier and currency | Same requirements as the register. Supplier, unambiguous issue date, gross total and resolved currency |
+| `monthly-spend` | Gross total for an issue month and currency | Same as supplier spending |
+| `invoice-volume` | Number of verified uploads in an issue month | A resolved issue date. Unresolved prices or currencies do not prevent counting |
+| `product-prices` | One reviewed gross unit price on the invoice date | Supplier, issue date, description, explicit unit, gross unit price and resolved currency. No unresolved-currency acknowledgement on the current revision |
+
+Spending represents invoiced amounts. It does not establish that payment occurred. Credits subtract, a recorded zero remains zero, and missing months have no points. Decimal strings are summed as scaled integers with up to six fractional digits. Currencies are never converted or combined into one monetary total.
+
+### Filters
+
+- `from` and `to` are inclusive ISO issue dates such as `2026-12-01`. Verification dates do not determine the reporting period. An unresolved issue date cannot match a date filter.
+- `supplier` matches the complete normalized name, ignoring case and repeated whitespace. Different spellings can still split one business. Separate verified uploads count separately, including duplicate copies.
+- `currency` accepts a supported uppercase three-letter code. For prices, an explicit row currency takes precedence over the invoice currency. All other metrics filter on invoice currency.
+- `product` and `unit` are optional only for `product-prices`. Match the complete description and unit after Unicode and whitespace normalization, preserving case. The engine does not equate a box with a piece or assume a standard pack size.
+
+For example, `/api/analytics?metric=monthly-spend&from=2026-01-01&to=2026-12-31&currency=USD` returns the matching USD months. Invalid dates, reversed ranges, duplicate parameters, unsupported metrics and inappropriate filters return HTTP 400. A missing session returns 401.
+
+### Inspect the evidence
+
+- `filters` records the applied filters. `contributingInvoices` counts distinct contributing uploads.
+- Each entry in `points` has `sources` containing the upload `id` and review `revision`. Price observations include `rowId`. Use `GET /api/invoices/verified/:id` to load the current reviewed invoice, compare the revision, then use **View source** in the register. If the revision differs or the record is gone, refresh the report. Reopening removes the record from new results until it is verified again.
+- `excluded` explains why a matching record or price row could not contribute. A price report can have multiple exclusions per invoice. Records outside the filters do not appear. Empty points mean there are no qualifying observations.
+- Plot prices as separate series by supplier, product, unit and currency. Preserve multiple observations on one date. No averaging, extrapolation or product identity matching is performed. One observation alone cannot establish a trend.
+
+If the source supports the value, a reviewer can use **Add line-item column** to record a missing unit under **Unit**, **UOM** or **Unit of measure**. Link the values to the source and save and verify the review. Competing values leave the unit unresolved. Do not guess a unit to populate a chart.
+
+## Reproduce the checks
+
+With dependencies installed, run the API suite from the repository root.
+
+```powershell
+npm.cmd --prefix apps/api test
+npm.cmd --prefix apps/web run build
+```
+
+For the live checks, use a running local demo with fictional accounts. These requests read invoices without editing reviews. Set the port to match your installation.
+
+```powershell
+$env:APP01_TEST_URL = 'http://127.0.0.1:18086'
+try {
+  node --test --test-name-pattern=analytics apps/api/test/access.test.cjs
+} finally {
+  Remove-Item Env:APP01_TEST_URL
+}
+```
+
+The automated cases cover exact totals beyond JavaScript's safe integer range, boundary dates, mixed currencies, corrections, reopened reviews, filtered price observations and source reconciliation. The demo check on 16 December 2026 found two verified invoices. One contributed USD 50.00 to both spending views and one had an unresolved date and currency. There was one dated invoice and no eligible price observations across nine rows. These are application checks on a changing demo database, separate from DocILE extraction scores.
+
+The API currently computes reports in memory per request. The dashboard and the individual price metric request extracted line items. Measure latency and memory with larger verified collections before adding frequent dashboard refreshes.

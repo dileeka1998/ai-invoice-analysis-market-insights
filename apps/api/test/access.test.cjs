@@ -110,6 +110,77 @@ test('verified invoices exclude demo records and validate filters', { skip: Bool
   assert.equal((await get('invoices/verified/11000000-0000-4000-8000-000000000001', cookie)).status, 404);
 });
 
+test('analytics requires a session and rejects unsupported commands and ambiguous filters', async () => {
+  assert.equal((await get('analytics?metric=monthly-spend')).status, 401);
+  assert.equal((await get('analytics/dashboard')).status, 401);
+  const cookie = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  for (const bad of ['ownerId=bob', 'metric=invoice-volume', 'currency=ZZZ', 'product=pens',
+    'from=2026-02-29', 'supplier=a&supplier=b', 'from=2026-02-02&to=2026-01-01']) {
+    assert.equal((await get('analytics/dashboard?' + bad, cookie)).status, 400, bad);
+  }
+  const dashboard = await get('analytics/dashboard?currency=USD', cookie);
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.headers.get('cache-control'), 'no-store');
+  for (const bad of ['', 'metric=sql', 'metric=invoice-volume&metric=supplier-spend',
+    'metric=monthly-spend&ownerId=bob', 'metric=monthly-spend&currency=ZZZ',
+    'metric=supplier-spend&from=2026-02-29', 'metric=invoice-volume&from=2026-03-01&to=2026-02-28',
+    'metric=monthly-spend&product=ink', 'metric=supplier-spend&supplier=%20',
+    'metric=product-prices&unit=box&unit=each', 'metric=monthly-spend&page=2']) {
+    assert.equal((await get('analytics?' + bad, cookie)).status, 400, bad);
+  }
+  for (const metric of ['supplier-spend', 'monthly-spend', 'invoice-volume', 'product-prices']) {
+    const response = await get('analytics?metric=' + metric + '&currency=USD', cookie);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    if (!workspace) assert.deepEqual(await response.json(), {
+      metric, filters: { currency: 'USD' }, points: [], contributingInvoices: 0, excluded: [],
+    });
+  }
+});
+
+test('analytics sources reconcile with the signed-in register, including rows outside the first page', async () => {
+  const cookie = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  const read = async path => {
+    const response = await get(path, cookie);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const register = await read('invoices/verified?pageSize=5');
+  const rows = [...register.items];
+  for (let page = 2; rows.length < register.total; page++) {
+    const next = await read('invoices/verified?pageSize=5&page=' + page);
+    assert.equal(next.page, page);
+    rows.push(...next.items);
+  }
+  const identity = row => row.id + ':' + row.revision;
+  const eligible = rows.filter(row => !row.issues.length).map(identity).sort();
+  const supplier = await read('analytics?metric=supplier-spend');
+  const monthly = await read('analytics?metric=monthly-spend');
+  const volume = await read('analytics?metric=invoice-volume');
+  const prices = await read('analytics?metric=product-prices');
+  const dashboard = await read('analytics/dashboard');
+  assert.equal(dashboard.verified, rows.length);
+  assert.equal(dashboard.excluded.spending.count, rows.length - eligible.length);
+  assert.deepEqual(dashboard.prices, prices.points.map(({ sources, ...price }) => price));
+  assert.deepEqual(dashboard.volume, volume.points.map(({ month, count }) => ({ month, count })));
+  const sources = response => response.points.flatMap(point => point.sources.map(identity)).sort();
+  assert.deepEqual(sources(supplier), eligible);
+  assert.deepEqual(sources(monthly), eligible);
+  assert.deepEqual(sources(volume), rows.filter(row => row.issuedOn).map(identity).sort());
+  const key = (label, currency) => JSON.stringify([label.toLowerCase(), currency]);
+  const amounts = new Map(register.groups.map(g => [key(g.supplier, g.currency), g.total]));
+  for (const point of supplier.points) assert.equal(point.total, amounts.get(key(point.supplier, point.currency)));
+  const verified = new Set(rows.map(identity));
+  for (const feed of [supplier, monthly, volume, prices]) {
+    assert.equal(feed.contributingInvoices, new Set(sources(feed)).size);
+    for (const item of feed.excluded) assert.ok(verified.has(identity(item)));
+  }
+  for (const point of prices.points) {
+    assert.ok(verified.has(identity(point.sources[0])));
+    assert.ok(Number.isInteger(point.sources[0].rowId));
+  }
+});
+
 test('sign-out revokes the session and foreign origins cannot change it', async () => {
   const cookie = await signIn('alice@example.test', 'Invoice-Alice-2026!');
   assert.equal((await post('session', { email: 'bob@example.test', password: 'Invoice-Bob-2026!' },

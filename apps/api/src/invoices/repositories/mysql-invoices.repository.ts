@@ -4,19 +4,19 @@ import { Repository } from 'typeorm';
 import { invoiceEntity } from '../entities/invoice.entity';
 import type { VerifiedSource } from '../models/verified-invoice';
 import { Invoice } from '../models/invoice';
-import { InvoicesRepository } from './invoices.repository';
+import { InvoicesRepository, type VerifiedSelection } from './invoices.repository';
 
 @Injectable()
 export class MySqlInvoicesRepository extends InvoicesRepository {
   constructor(@InjectRepository(invoiceEntity) private readonly invoices: Repository<Invoice>) { super(); }
 
-  verified(ownerId: string, id?: string) {
+  verified(ownerId: string, { id, includeLineItems }: VerifiedSelection = {}) {
     // Select the newest revision first. A later reopen must supersede verification.
-    // Only the single-invoice view needs OCR rows. Never read file bytes or comparison runs.
+    // Only details and product prices need rows. Never read file bytes or comparison runs.
     return this.invoices.query<VerifiedSource[]>(`
       SELECT j.id, j.filename, r.revision, r.created_at AS verifiedAt, r.snapshot,
         JSON_EXTRACT(e.record, '$.headerFields') AS headerFields,
-        ${id ? "JSON_EXTRACT(e.record, '$.lineItems')" : 'JSON_ARRAY()'} AS lineItems
+        ${includeLineItems ? "JSON_EXTRACT(e.record, '$.lineItems')" : 'JSON_ARRAY()'} AS lineItems
       FROM upload_jobs j
       JOIN extracted_invoices e ON e.job_id = j.id
       JOIN invoice_review_revisions r ON r.job_id = j.id

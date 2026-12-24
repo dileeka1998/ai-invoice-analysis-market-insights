@@ -36,6 +36,9 @@ One chosen result enters review.
 APP-07 connects the [verified invoice register and supplier totals](docs/VERIFIED_INVOICES.md) to saved reviews.
 Use **Invoices** to inspect verified records, check exclusions and open the source behind a supplier total.
 
+APP-08 adds the [Analytics dashboard and API](docs/ANALYTICS_ENGINE.md) for supplier and monthly spending, invoice volume and gross unit price observations.
+Choose **Analytics** to filter verified invoices by supplier, currency and issue date, compare charts with exact tables and inspect exclusions.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.
