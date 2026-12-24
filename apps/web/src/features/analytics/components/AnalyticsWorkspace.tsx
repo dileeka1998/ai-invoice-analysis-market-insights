@@ -5,6 +5,7 @@ import { DetailIcon } from '../../jobs/components/DetailIcon';
 import { getDashboard, initialFilters } from '../api/dashboard';
 import type { Dashboard, DashboardFilters } from '../api/dashboard';
 import { DashboardReports } from './DashboardReports';
+import { defaultLayout } from '../canvas/layout';
 import './analytics.css';
 
 function choices(values: string[] = [], current: string) {
@@ -16,6 +17,7 @@ export function AnalyticsWorkspace({ onSessionExpired }: { onSessionExpired: () 
   const [filters, setFilters] = useState(initialFilters);
   const [table, setTable] = useState(false);
   const [series, setSeries] = useState('');
+  const [layout, setLayout] = useState(defaultLayout);
   const [data, setData] = useState<Dashboard>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,7 +86,8 @@ export function AnalyticsWorkspace({ onSessionExpired }: { onSessionExpired: () 
     {invalid || error ? <p className="error" role="alert">
       {invalid ? 'Choose an end date on or after the start date.' : error}
     </p> : loading ? <p role="status">Loading verified invoices…</p> : data &&
-      <DashboardReports data={data} table={table} onSupplier={supplier => change({ supplier })}
+      <DashboardReports data={data} table={table} layout={layout} onLayout={setLayout}
+        onSupplier={supplier => change({ supplier })}
         selected={series} setSelected={setSeries} />}
   </main>;
 }

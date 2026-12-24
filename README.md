@@ -39,6 +39,8 @@ Use **Invoices** to inspect verified records, check exclusions and open the sour
 APP-08 adds the [Analytics dashboard and API](docs/ANALYTICS_ENGINE.md) for supplier and monthly spending, invoice volume and gross unit price observations.
 Choose **Analytics** to filter verified invoices by supplier, currency and issue date, compare charts with exact tables and inspect exclusions.
 
+APP-09 adds a [customizable OpenUI report canvas](docs/ANALYTICS_ENGINE.md#customize-the-report-canvas). In **Analytics**, choose **Customize** to show, hide or reorder reports while keeping the current filters.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

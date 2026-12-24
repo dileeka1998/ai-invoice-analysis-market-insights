@@ -8,9 +8,25 @@ Phase 3.1 implements CANVAS-01, the calculation layer for the interactive canvas
 2. Select a supplier in the chart or table to filter the dashboard. Choose a currency or an inclusive issue date range. Use **Clear filters** to return to all verified records. A date filter omits undated invoices even from the exclusion counts.
 3. Hover over, tap or focus a bar to read its value. Each spending currency has its own total and charts. Bars use independent scales and show observed periods only. A dash indicates no eligible amount. A recorded zero is displayed as zero. **Tables** shows every observation and exact amount for the same selection.
 4. Check **Invoice volume** for dated invoices that may lack a usable total. Under **Unit prices**, select a product, supplier, unit and currency together. A line in another currency can qualify even when its parent invoice falls outside the currency filter. Price exclusions count rows, plus invoices without line items when no currency filter applies.
-5. After saving and verifying a review, use **Refresh** to fetch current data. The manual dashboard does not save the view. OpenUI commands, source drill-down and export are separate follow-up work.
+5. After saving and verifying a review, use **Refresh** to fetch current data. The report order and selection stay in place.
 
 The dashboard calls `GET /api/analytics/dashboard` once per selection. It accepts only the shared supplier, currency and date filters and resolves all panels from the same verified records. Filter menus include options from the full signed-in register, including row currencies. The server returns exact totals, breakdowns, volume, price observations and aggregate exclusion counts. Use the individual endpoints below for source revisions.
+
+## Customize the report canvas
+
+Phase 3.3 (APP-09) adds a local OpenUI canvas below the summary. To demonstrate it, open **Analytics** and choose **Customize**.
+
+1. Hide **Unit prices** and move **Spending by supplier** to the first position. Each change appears immediately. At least one report must stay visible. Rechecking a hidden report adds it at the end.
+2. Choose **Done** to close the controls. Select a supplier in the chart, then switch to **Tables**. Check that the same reports appear in the chosen order. Each spending report has a separate card for each currency. The counter tracks selected report types.
+3. **Clear filters** restores the full selection of invoices. **Customize → Reset layout** restores the four original reports without changing the filters. The summary always describes the filtered data, including metrics whose panels are hidden.
+
+The layout lasts while the Analytics page is open. Leaving the page or reloading the browser restores the defaults. Saved layouts, source drill-down, export and natural-language commands are separate work.
+
+### How OpenUI works here
+
+The [layout builder](../apps/web/src/features/analytics/canvas/layout.ts) accepts only distinct registered report names. For example, a two-report layout produces `root = AnalyticsCanvas([SupplierSpend(), InvoiceVolume()])`. The [renderer](../apps/web/src/features/analytics/canvas/OpenUICanvas.tsx) receives this local program. React supplies the existing report components and their data separately. No provider credentials or external model calls are required. Layout changes do not trigger analytics requests.
+
+If the OpenUI module fails to load or the renderer rejects a layout, the standard React grid displays the same selected reports in the same order. An API error still clears the report view until a valid response arrives.
 
 ## Try the reports
 
@@ -47,10 +63,11 @@ If the source supports the value, a reviewer can use **Add line-item column** to
 
 ## Reproduce the checks
 
-With dependencies installed, run the API suite from the repository root.
+With dependencies installed, run the checks from the repository root. The web suite renders all 64 nonempty report arrangements with the installed OpenUI library and checks invalid layouts, selection and movement.
 
 ```powershell
 npm.cmd --prefix apps/api test
+npm.cmd --prefix apps/web test
 npm.cmd --prefix apps/web run build
 ```
 
