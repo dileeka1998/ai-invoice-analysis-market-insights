@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test test/canvas.test.mjs",
+    "test": "node --test test/canvas.test.mjs test/evidence.test.mjs",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

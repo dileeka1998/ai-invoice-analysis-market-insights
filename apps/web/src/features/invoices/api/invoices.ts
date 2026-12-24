@@ -14,6 +14,7 @@ export interface Invoice {
 }
 
 export interface InvoiceDetail extends Invoice {
+  totalFieldId?: string;
   lineItems: {
     id: number; description: string | null; quantity: string | null; unit: string | null;
     unitPrice: string | null; amount: string | null; currency: string | null;

@@ -35,23 +35,42 @@ test('dashboard reconciles verified spending, volume, row currency and coverage 
   assert.equal(result.verified, 4);
   assert.deepEqual(result.suppliers, ['Bright Paper', 'Ink']);
   assert.deepEqual(result.currencies, ['EUR', 'GBP', 'USD']);
-  assert.deepEqual(result.totals, [{ currency: 'EUR', total: '0.00' },
-    { currency: 'USD', total: '9007199254740992.000001' }]);
+  assert.deepEqual(result.totals, [{ currency: 'EUR', total: '0.00', sources: [{ id: 'c', revision: 3 }] },
+    { currency: 'USD', total: '9007199254740992.000001', sources: [{ id: 'a', revision: 3 }, { id: 'b', revision: 3 }] }]);
   assert.deepEqual(result.excluded.spending, { count: 1, reasons: { Supplier: 1, 'Grand total': 1, Currency: 1 } });
   assert.equal(result.excluded.prices.count, 3);
   assert.equal(JSON.stringify(result).includes('private.pdf'), false);
   for (const [key, metric, fieldName] of [['monthly', 'monthly-spend', 'month'], ['bySupplier', 'supplier-spend', 'supplier']]) {
     const report = await api.report('alice', { metric });
     assert.deepEqual(result[key], report.points.map(p =>
-      ({ label: p[fieldName], total: p.total, count: p.sources.length, currency: p.currency })));
+      ({ label: p[fieldName], total: p.total, count: p.sources.length, currency: p.currency, sources: p.sources })));
   }
-  assert.deepEqual(result.volume, [{ month: '2026-01', count: 1 }, { month: '2026-02', count: 3 }]);
+  assert.deepEqual(result.volume, (await api.report('alice', { metric: 'invoice-volume' })).points);
   const selected = await api.dashboard('alice', { currency: 'GBP', supplier: 'bright paper', to: '2026-01-31' });
   assert.equal(selected.verified, 0);
   assert.deepEqual(selected.currencies, result.currencies);
   assert.equal(selected.prices[0].unitPrice, '0.055');
+  assert.deepEqual(selected.prices[0].sources, [{ id: 'a', revision: 3, rowId: 1 }]);
   assert.equal((await api.dashboard('alice', { from: '2026-02-01' })).prices.length, 0);
   assert.deepEqual((await api.dashboard('bob', {})).suppliers, []);
+});
+
+test('identical price observations retain distinct invoice revisions and row IDs after filtering', async () => {
+  const records = ['a', 'b', 'c'].map(id => invoice(id, '2026-02-20', '12'));
+  for (const record of records) record.lineItems = [5, 2].map(id => ({ id, fields: [
+    field('line_item_description', 'Paper'), field('line_item_units_of_measure', 'box'),
+    field('line_item_unit_price_gross', '6'),
+  ] }));
+  records[1].revision = 9;
+  records[2].snapshot.status = 'corrected';
+  const api = engine(records);
+  const result = await api.dashboard('alice', { currency: 'USD', from: '2026-02-20', to: '2026-02-20' });
+  assert.deepEqual(result.prices.map(p => p.sources), [
+    [{ id: 'a', revision: 3, rowId: 2 }], [{ id: 'a', revision: 3, rowId: 5 }],
+    [{ id: 'b', revision: 9, rowId: 2 }], [{ id: 'b', revision: 9, rowId: 5 }],
+  ]);
+  assert.deepEqual(result.monthly[0].sources, [{ id: 'a', revision: 3 }, { id: 'b', revision: 9 }]);
+  assert.deepEqual((await api.dashboard('bob', {})).prices, []);
 });
 
 test('supplier spending agrees with the full register, across pages, corrections, credits and currencies', async () => {

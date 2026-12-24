@@ -28,6 +28,7 @@ test('uses corrected values and original row IDs, retaining custom and manually 
   const record = project(row);
   assert.equal(record.invoice.supplier, 'City Paper');
   assert.equal(record.invoice.amount, '1234.56');
+  assert.equal(record.totalFieldId, 'custom-total');
   assert.equal(record.invoice.number, '0012');
   assert.equal(record.invoice.issuedOn, '2026-12-15');
   const items = normalizedRows(record);
@@ -63,6 +64,7 @@ test('keeps incomplete and conflicting records visible without adding them to to
   missing.snapshot.values = { vendor_name: '', date_issue: '01/03/2026' };
   const conflict = source('conflict');
   conflict.headerFields.push(field('amount_total_gross', '123', 'other'));
+  assert.equal(project(conflict).totalFieldId, undefined);
   const unresolved = source('unresolved');
   unresolved.snapshot.currencyUnresolved = true;
   const data = [due, missing, conflict, unresolved, source('invalid', '1e5'), source('mismatch', 'EUR 12'),
