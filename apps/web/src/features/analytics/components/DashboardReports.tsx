@@ -1,9 +1,12 @@
-import { Fragment } from 'react';
 import { BannerWaves } from '../../../shared/ui/BannerWaves';
 import { DetailIcon } from '../../jobs/components/DetailIcon';
 import { formatAmount, formatDate } from '../../invoices/utils/format';
 import type { Dashboard, Exclusions, Price } from '../api/dashboard';
 import { ReportChart } from './ReportChart';
+import { CanvasControls } from '../canvas/CanvasControls';
+import type { CanvasSettings } from '../canvas/CanvasControls';
+import { ReportCanvas } from '../canvas/ReportCanvas';
+import { panelNames } from '../canvas/layout';
 
 const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const monthLabel = (month: string) => monthFormat.format(new Date(month + '-01T00:00:00Z'));
@@ -36,7 +39,7 @@ function PricePanel({ prices, excluded, table, selected, setSelected }: PricePan
   const key = selected || (groups.keys().next().value ?? '');
   const series = groups.get(key) ?? [];
   return <section className="workspace-panel report-card">
-    <h2><DetailIcon name="layers" />Unit prices</h2>
+    <h2><DetailIcon name="layers" />{panelNames.UnitPrices}</h2>
     {groups.size > 0 &&
       <label>Product, supplier, unit and currency
         <select value={key} onChange={e => setSelected(e.target.value)}>
@@ -59,13 +62,13 @@ function PricePanel({ prices, excluded, table, selected, setSelected }: PricePan
   </section>;
 }
 
-interface Props extends SeriesSelection {
+interface Props extends SeriesSelection, CanvasSettings {
   data: Dashboard;
   table: boolean;
   onSupplier: (supplier: string) => void;
 }
 
-export function DashboardReports({ data, table, onSupplier, selected, setSelected }: Props) {
+export function DashboardReports({ data, table, onSupplier, selected, setSelected, layout, onLayout }: Props) {
   const included = data.verified - data.excluded.spending.count;
   const dated = data.volume.reduce((count, point) => count + point.count, 0);
   return <>
@@ -81,37 +84,48 @@ export function DashboardReports({ data, table, onSupplier, selected, setSelecte
       </dl>
       <Coverage excluded={data.excluded.spending} name="Spending" />
     </section>
-    {!data.totals.length && <section className="workspace-panel report-card">
-      <h2><DetailIcon name="compare" />{data.verified ? 'No eligible spending' : 'No matching verified invoices'}</h2>
-      <p>{data.verified ? 'Spending requires a supplier, issue date, gross invoice total and resolved currency.'
-        : 'Clear filters or verify an invoice in Uploads. Price observations use the currency on each line item when available.'}</p>
-    </section>}
-    <div className="dashboard-grid">
-      {data.totals.map(({ currency }) => <Fragment key={currency}>
-        <section className="workspace-panel report-card">
-          <h2><DetailIcon name="activity" />Monthly spending <span className="field-count">{currency}</span></h2>
-          <p>Gross invoice totals by issue month, including credits.</p>
-          <ReportChart category="Month" measure="Monthly spending" currency={currency} table={table}
-            points={data.monthly.filter(p => p.currency === currency).map(p =>
-              ({ label: monthLabel(p.label), value: p.total, count: p.count }))} />
-        </section>
-        <section className="workspace-panel report-card">
-          <h2><DetailIcon name="vendor" />Spending by supplier <span className="field-count">{currency}</span></h2>
-          <p>Select a supplier to filter all reports.</p>
-          <ReportChart category="Supplier" measure="Supplier spending" currency={currency} table={table}
-            onSupplier={onSupplier} points={data.bySupplier.filter(p => p.currency === currency).map(p =>
-              ({ label: p.label, value: p.total, count: p.count }))} />
-        </section>
-      </Fragment>)}
-      <section className="workspace-panel report-card volume-report">
-        <h2><DetailIcon name="file" />Invoice volume</h2>
-        <p>Invoices with an issue date ({dated} of {data.verified}). Missing amounts still count.</p>
-        {dated ? <ReportChart category="Month" measure="Invoices" table={table}
-          points={data.volume.map(p => ({ label: monthLabel(p.month), value: String(p.count) }))} />
-          : <div className="report-empty">No dated invoices in this selection.</div>}
+    <CanvasControls layout={layout} onLayout={onLayout} />
+    {!data.verified && !data.prices.length && !data.excluded.prices.count
+      ? <section className="workspace-panel report-card">
+        <h2><DetailIcon name="search" />No matching verified invoices</h2>
+        <p>Clear filters or verify an invoice in Uploads.</p>
       </section>
-      <PricePanel prices={data.prices} excluded={data.excluded.prices} table={table}
-        selected={selected} setSelected={setSelected} />
-    </div>
+      : <ReportCanvas layout={layout} panels={{
+        MonthlySpend: <SpendingPanels data={data} table={table} />,
+        SupplierSpend: <SpendingPanels data={data} table={table} onSupplier={onSupplier} />,
+        InvoiceVolume: <section className="workspace-panel report-card volume-report">
+          <h2><DetailIcon name="file" />{panelNames.InvoiceVolume}</h2>
+          <p>Invoices with an issue date ({dated} of {data.verified}). Missing amounts still count.</p>
+          {dated ? <ReportChart category="Month" measure="Invoices" table={table}
+            points={data.volume.map(p => ({ label: monthLabel(p.month), value: String(p.count) }))} />
+            : <div className="report-empty">No dated invoices in this selection.</div>}
+        </section>,
+        UnitPrices: <PricePanel prices={data.prices} excluded={data.excluded.prices} table={table}
+          selected={selected} setSelected={setSelected} />,
+      }} />}
   </>;
+}
+
+function SpendingPanels({ data, table, onSupplier }: {
+  data: Dashboard; table: boolean; onSupplier?: Props['onSupplier'];
+}) {
+  const title = onSupplier ? panelNames.SupplierSpend : panelNames.MonthlySpend;
+  const rows = onSupplier ? data.bySupplier : data.monthly;
+  const icon = onSupplier ? 'vendor' : 'activity';
+  if (!data.totals.length) return <section className="workspace-panel report-card">
+    <h2><DetailIcon name={icon} />{title}</h2>
+    <div className="report-empty">
+      <strong>No eligible spending</strong>
+      <p>Spending requires a supplier, issue date, gross invoice total and resolved currency.</p>
+    </div>
+  </section>;
+  return <>{data.totals.map(({ currency }) =>
+    <section key={currency} className="workspace-panel report-card">
+      <h2><DetailIcon name={icon} />{title} <span className="field-count">{currency}</span></h2>
+      <p>{onSupplier ? 'Select a supplier to filter all reports.' : 'Gross invoice totals by issue month, including credits.'}</p>
+      <ReportChart category={onSupplier ? 'Supplier' : 'Month'} measure={onSupplier ? 'Supplier spending' : title}
+        currency={currency} table={table} onSupplier={onSupplier}
+        points={rows.filter(p => p.currency === currency).map(p =>
+          ({ label: onSupplier ? p.label : monthLabel(p.label), value: p.total, count: p.count }))} />
+    </section>)}</>;
 }
