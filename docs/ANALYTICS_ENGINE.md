@@ -10,7 +10,7 @@ Phase 3.1 implements CANVAS-01, the calculation layer for the interactive canvas
 4. Check **Invoice volume** for dated invoices that may lack a usable total. Under **Unit prices**, select a product, supplier, unit and currency together. A line in another currency can qualify even when its parent invoice falls outside the currency filter. Price exclusions count rows, plus invoices without line items when no currency filter applies.
 5. After saving and verifying a review, use **Refresh** to fetch current data. The report order and selection stay in place.
 
-The dashboard calls `GET /api/analytics/dashboard` once per selection. It accepts only the shared supplier, currency and date filters and resolves all panels from the same verified records. Filter menus include options from the full signed-in register, including row currencies. The server returns exact totals, breakdowns, volume, price observations and aggregate exclusion counts. Use the individual endpoints below for source revisions.
+The dashboard calls `GET /api/analytics/dashboard` once per filter change or refresh. It accepts only the shared supplier, currency and date filters and resolves all panels from the same verified records. Filter menus include options from the full signed-in register, including row currencies. The server returns exact totals, breakdowns, volume, price observations, contributing revision references and aggregate exclusion counts.
 
 ## Customize the report canvas
 
@@ -20,13 +20,30 @@ Phase 3.3 (APP-09) adds a local OpenUI canvas below the summary. To demonstrate 
 2. Choose **Done** to close the controls. Select a supplier in the chart, then switch to **Tables**. Check that the same reports appear in the chosen order. Each spending report has a separate card for each currency. The counter tracks selected report types.
 3. **Clear filters** restores the full selection of invoices. **Customize → Reset layout** restores the four original reports without changing the filters. The summary always describes the filtered data, including metrics whose panels are hidden.
 
-The layout lasts while the Analytics page is open. Leaving the page or reloading the browser restores the defaults. Saved layouts, source drill-down, export and natural-language commands are separate work.
+The layout lasts while the Analytics page is open. Leaving the page or reloading the browser restores the defaults. Saved layouts, export and natural-language commands are separate work.
 
 ### How OpenUI works here
 
 The [layout builder](../apps/web/src/features/analytics/canvas/layout.ts) accepts only distinct registered report names. For example, a two-report layout produces `root = AnalyticsCanvas([SupplierSpend(), InvoiceVolume()])`. The [renderer](../apps/web/src/features/analytics/canvas/OpenUICanvas.tsx) receives this local program. React supplies the existing report components and their data separately. No provider credentials or external model calls are required. Layout changes do not trigger analytics requests.
 
 If the OpenUI module fails to load or the renderer rejects a layout, the standard React grid displays the same selected reports in the same order. An API error still clears the report view until a valid response arrives.
+
+## Trace a value to its invoices
+
+Phase 3.4 (APP-10, CANVAS-04) connects the canvas to the verified revisions used for each value.
+
+1. Choose a currency total in **Gross spending**, a chart bar or a table value. A supplier name still filters the dashboard. Select its amount or bar to inspect the contributing invoices for that currency.
+2. Check the supplier, invoice number or filename, date, verified revision and amount. The list loads up to five records at a time. A monthly volume count can include invoices with an unresolved amount. For unit prices, check the line item ID, description, unit and row currency.
+3. Choose **View source**. The read-only viewer opens the recorded page for the reviewed gross total, issue date or row price. A manual mark takes precedence over an OCR box. A page link alone provides no exact highlight. If no location was recorded, the viewer opens page one and explains the limitation.
+4. **Back to contributing invoices** returns to the same page of results. **Close** returns to the existing canvas. Escape backs out of a preview first and then closes the list.
+
+For a live demonstration, the North Paper demo invoice contributed USD 50.00 to December 2026 spending. Selecting the bar opened invoice 1234 at revision 2. The viewer highlighted the invoice total on page 2. This example depends on the local records and can change after a review.
+
+### Source integrity
+
+Every spending group, currency total and volume point carries its own `sources` array of upload IDs and revisions. Each price point also carries its exact `rowId`. Equal amounts, repeated dates or identical product names do not determine which records appear. The OpenUI layout still contains report names only.
+
+The list requests the signed-in user's verified detail for each visible reference and checks the ID, revision and price row when applicable. Opening the original checks the current review status and revision again before fetching the document. If a review was reopened, removed or replaced, use **Refresh analytics** to recompute the dashboard. The preview displays the original upload with reviewed locations. It does not edit reviews or retrieve historical versions. Changes made in another session while a preview is already open require a refresh.
 
 ## Try the reports
 
@@ -63,7 +80,7 @@ If the source supports the value, a reviewer can use **Add line-item column** to
 
 ## Reproduce the checks
 
-With dependencies installed, run the checks from the repository root. The web suite renders all 64 nonempty report arrangements with the installed OpenUI library and checks invalid layouts, selection and movement.
+With dependencies installed, run the checks from the repository root using Node 24 or newer. The web suite renders all 64 nonempty report arrangements with the installed OpenUI library. It also checks selection, movement, stale revisions, exact price row identity and source locations.
 
 ```powershell
 npm.cmd --prefix apps/api test

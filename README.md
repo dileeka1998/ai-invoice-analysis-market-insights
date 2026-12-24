@@ -41,6 +41,8 @@ Choose **Analytics** to filter verified invoices by supplier, currency and issue
 
 APP-09 adds a [customizable OpenUI report canvas](docs/ANALYTICS_ENGINE.md#customize-the-report-canvas). In **Analytics**, choose **Customize** to show, hide or reorder reports while keeping the current filters.
 
+APP-10 links [chart and table values to verified invoices](docs/ANALYTICS_ENGINE.md#trace-a-value-to-its-invoices). Select a bar or amount, then **View source** to inspect the original document and its recorded field location.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

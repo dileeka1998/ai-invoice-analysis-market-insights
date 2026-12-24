@@ -26,5 +26,6 @@ This index links implementation stages to their delivered code, runnable example
 | APP-05 | Explicit verification and reopening tied to a saved review revision and actor | [APP-05 Verification](../INVOICE_REVIEW.md#app-05-verification) |
 | APP-08 | Verified spending, volume and unit prices with charts, tables and shared filters | [APP-08 Analytics dashboard and API](../ANALYTICS_ENGINE.md) |
 | APP-09 | Local OpenUI canvas with report selection, ordering and a fallback view | [APP-09 Customize the report canvas](../ANALYTICS_ENGINE.md#customize-the-report-canvas) |
+| APP-10 | Invoice and line-item drill-down with revision checks and a read-only source preview | [APP-10 Trace a value to its invoices](../ANALYTICS_ENGINE.md#trace-a-value-to-its-invoices) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
