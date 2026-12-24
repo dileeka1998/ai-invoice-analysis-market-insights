@@ -3,7 +3,14 @@ import { request } from '../../../shared/api/client';
 export const initialFilters = { supplier: '', currency: '', from: '', to: '' };
 export type DashboardFilters = typeof initialFilters;
 
+export interface Contribution {
+  id: string;
+  revision: number;
+  rowId?: number;
+}
+
 export interface Price {
+  sources: (Contribution & { rowId: number })[];
   issuedOn: string;
   product: string;
   unit: string;
@@ -13,6 +20,7 @@ export interface Price {
 }
 
 interface Spending {
+  sources: Contribution[];
   currency: string;
   total: string;
   label: string;
@@ -28,10 +36,10 @@ export interface Dashboard {
   suppliers: string[];
   currencies: string[];
   verified: number;
-  totals: { currency: string; total: string }[];
+  totals: { currency: string; total: string; sources: Contribution[] }[];
   monthly: Spending[];
   bySupplier: Spending[];
-  volume: { month: string; count: number }[];
+  volume: { month: string; count: number; sources: Contribution[] }[];
   prices: Price[];
   excluded: { spending: Exclusions; prices: Exclusions };
 }

@@ -1,16 +1,23 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { formatAmount } from '../../invoices/utils/format';
+import { useEvidence } from '../evidence/EvidenceDialog';
+import type { Evidence } from '../evidence/evidence';
+import type { Contribution } from '../api/dashboard';
+import { DetailIcon } from '../../jobs/components/DetailIcon';
 
 export interface Observation {
   label: string;
   value: string;
   count?: number;
+  sources: Contribution[];
+  detail?: string;
 }
 
 interface ChartProps {
   points: Observation[];
   category: string;
   measure: string;
+  field: Evidence['field'];
   currency?: string;
   table: boolean;
   onSupplier?: (name: string) => void;
@@ -41,7 +48,8 @@ function scale(points: Observation[]) {
   };
 }
 
-export function ReportChart({ points, category, measure, currency, table, onSupplier }: ChartProps) {
+export function ReportChart({ points, category, measure, currency, table, onSupplier, field }: ChartProps) {
+  const open = useEvidence();
   const [selection, setSelection] = useState<number>();
   const viewport = useRef<HTMLDivElement>(null);
   const active = selection !== undefined && selection < points.length ? selection : points.length - 1;
@@ -62,6 +70,11 @@ export function ReportChart({ points, category, measure, currency, table, onSupp
     ' · ' + p.count + (p.count === 1 ? ' invoice' : ' invoices');
   const label = (p: Observation) => p.label + ' · ' + display(p) + description(p);
   const title = measure + (currency ? ' (' + currency + ')' : '');
+  const inspect = (p: Observation) => open({
+    measure, field, label: p.detail ?? p.label, value: display(p), sources: p.sources,
+  });
+  const action = (p: Observation, index: number) =>
+    'View invoices for ' + measure + ' · ' + label(p) + (field === 'price' ? ' · Observation ' + (index + 1) : '');
   if (!points.length) return null;
   const sorted = onSupplier ? [...points].sort((a, b) => {
     const diff = magnitude(b) - magnitude(a);
@@ -78,38 +91,44 @@ export function ReportChart({ points, category, measure, currency, table, onSupp
           ? <button type="button" onClick={() => onSupplier(p.label)}>{p.label}</button>
           : p.label}</th>
         {p.count !== undefined && <td>{p.count}</td>}
-        <td>{display(p)}</td>
+        <td><button type="button" aria-label={action(p, i)} aria-haspopup="dialog"
+          onClick={() => inspect(p)}>{display(p)}</button></td>
       </tr>)}</tbody>
     </table>
   </div>;
 
   const axis = scale(points);
   if (onSupplier) return <div className="supplier-bars">
-    {sorted.map(p => {
+    {sorted.map((p, i) => {
       const bar = axis.bar(p);
-      return <button type="button" key={p.label} onClick={() => onSupplier(p.label)}
-        aria-label={'Filter by ' + label(p)}>
-        <span>{p.label}<small>{p.count} {p.count === 1 ? 'invoice' : 'invoices'}</small></span>
-        <strong>{display(p)}</strong>
-        <span className="supplier-track" aria-hidden="true">
-          <span className="analytics-zero" style={{ left: axis.zero }} />
-          <span className="analytics-bar" data-credit={p.value.startsWith('-')} style={{ left: bar.start, width: bar.size }} />
-        </span>
-      </button>;
+      return <div className="supplier-breakdown" key={p.label}>
+        <button type="button" className="supplier-filter" onClick={() => onSupplier(p.label)}
+          aria-label={'Filter by ' + p.label}>{p.label}</button>
+        <button type="button" aria-label={action(p, i)} aria-haspopup="dialog" onClick={() => inspect(p)}>
+          <small>{p.count} {p.count === 1 ? 'invoice' : 'invoices'}</small>
+          <strong>{display(p)} <DetailIcon name="arrow" /></strong>
+          <span className="supplier-track" aria-hidden="true">
+            <span className="analytics-zero" style={{ left: axis.zero }} />
+            <span className="analytics-bar" data-credit={p.value.startsWith('-')} style={{ left: bar.start, width: bar.size }} />
+          </span>
+        </button>
+      </div>;
     })}
   </div>;
 
   return <div className="analytics-timeline">
     <div className="timeline-readout" aria-live="polite">
-      <span>{points[active].label}{description(points[active])}</span><strong>{display(points[active])}</strong>
+      <span>{points[active].label}{description(points[active])}</span>
+      <button type="button" className="evidence-link" aria-haspopup="dialog" aria-label={'Selected value · ' + action(points[active], active)}
+        onClick={() => inspect(points[active])}>{display(points[active])}<DetailIcon name="arrow" /></button>
     </div>
     <div className="timeline-scroll" ref={viewport}>
       <div className="timeline-plot" role="group" aria-label={title}>
         <span className="analytics-zero" style={{ bottom: axis.zero }} aria-hidden="true" />
         {points.map((p, i) => {
           const bar = axis.bar(p);
-          return <button type="button" key={i} aria-label={label(p)} aria-pressed={active === i}
-            onFocus={() => setSelection(i)} onClick={() => setSelection(i)}
+          return <button type="button" key={i} aria-label={action(p, i)} aria-pressed={active === i} aria-haspopup="dialog"
+            onFocus={() => setSelection(i)} onClick={() => { setSelection(i); inspect(p); }}
             onMouseEnter={() => setSelection(i)}>
             <span className="analytics-bar" data-credit={p.value.startsWith('-')}
               style={{ bottom: bar.start, height: bar.size }} />

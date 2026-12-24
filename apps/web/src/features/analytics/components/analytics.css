@@ -80,30 +80,34 @@
 .analytics-table thead th { font-size: .8rem; color: var(--tone); background: var(--surface); position: sticky; top: 0; }
 .analytics-table tbody th { font-weight: 500; }
 .analytics-table button { background: transparent; padding: 0; color: var(--accent); text-decoration: underline; border: 0; text-align: left; }
-.supplier-bars button {
+.supplier-breakdown { padding: .7rem; border-radius: .6rem; }
+.supplier-breakdown:hover { background: #f1f8f6; }
+.supplier-bars button[aria-haspopup] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(55%);
   width: 100%;
   background: none;
   border: 0;
   border-radius: .6rem;
-  padding: .7rem;
+  padding: .25rem 0;
   gap: .5rem 1rem;
   color: var(--heading);
   text-align: left;
   font-size: .9rem;
   font-weight: 600;
 }
-.supplier-bars button:hover { background: #f1f8f6; }
+.supplier-filter { color: var(--accent); font-weight: 650; font-size: .9rem; padding: .2rem 0; text-align: left; background: none; border: none; }
+.supplier-filter:hover { text-decoration: underline; }
 .supplier-bars small { display: block; margin-top: .15rem; color: var(--tone); font-weight: 500; }
-.supplier-bars strong { text-align: right; }
+.supplier-bars strong { text-align: right; color: var(--accent); }
+.supplier-bars strong svg { vertical-align: middle; }
 .supplier-track { grid-column: 1 / -1; background: #e6eff0; border-radius: .4rem; height: .65rem; position: relative; }
 .analytics-zero { position: absolute; background: #889ca3; pointer-events: none; }
 .supplier-track .analytics-zero { height: 100%; width: 1px; }
 .analytics-bar { position: absolute; border-radius: .35rem; background: var(--bar); }
 .supplier-track .analytics-bar { height: 100%; top: 0; }
 .timeline-readout { margin-top: .4rem; gap: .25rem; font-size: .88rem; color: var(--tone); }
-.timeline-readout strong { color: var(--heading); font-size: 1rem; }
+.timeline-readout .evidence-link { color: var(--accent); font-size: 1rem; }
 .timeline-scroll { overflow-x: auto; padding: .5rem; }
 .timeline-plot {
   display: flex;

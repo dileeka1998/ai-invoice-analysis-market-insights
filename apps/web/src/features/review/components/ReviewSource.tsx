@@ -57,7 +57,8 @@ function SourceHighlight({ source, zoom, original }: { source: SourceMark; zoom:
   </>;
 }
 
-export function ReviewSource({ job, file, page, pageCount, selected, onPageChange, sourceError, onRetry, marking }: {
+export function ReviewSource({ job, file, page, pageCount, selected, onPageChange, sourceError, onRetry, marking, readOnly }: {
+  readOnly?: boolean;
   job: Pick<UploadJob, 'id'>;
   file?: Blob;
   page: number;
@@ -184,7 +185,8 @@ export function ReviewSource({ job, file, page, pageCount, selected, onPageChang
       </p>}
     </div>}
     {!marking && <p className="source-selection" role="status">
-      {sourceOnPage && selected ? original ? `Original OCR location on page ${page}. Mark the corrected text to highlight it.`
+      {sourceOnPage && selected ? original ? `Original OCR location on page ${page}. ` +
+        (readOnly ? 'The reviewed value was corrected.' : 'Mark the corrected text to highlight it.')
         : `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} highlighted on page ${page}.`
         : selected?.sourcePage === page - 1 ? `${fieldLabel(selected.label, selected.custom?.printedLabel ?? selected.printedLabel)} linked to page ${page}.` : ''}
     </p>}

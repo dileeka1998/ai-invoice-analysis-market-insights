@@ -5,6 +5,7 @@ import { DetailIcon } from '../../jobs/components/DetailIcon';
 import { getDashboard, initialFilters } from '../api/dashboard';
 import type { Dashboard, DashboardFilters } from '../api/dashboard';
 import { DashboardReports } from './DashboardReports';
+import { EvidenceProvider } from '../evidence/EvidenceDialog';
 import { defaultLayout } from '../canvas/layout';
 import './analytics.css';
 
@@ -86,8 +87,10 @@ export function AnalyticsWorkspace({ onSessionExpired }: { onSessionExpired: () 
     {invalid || error ? <p className="error" role="alert">
       {invalid ? 'Choose an end date on or after the start date.' : error}
     </p> : loading ? <p role="status">Loading verified invoices…</p> : data &&
-      <DashboardReports data={data} table={table} layout={layout} onLayout={setLayout}
-        onSupplier={supplier => change({ supplier })}
-        selected={series} setSelected={setSeries} />}
+      <EvidenceProvider onSessionExpired={onSessionExpired} onRefresh={() => change({})}>
+        <DashboardReports data={data} table={table} layout={layout} onLayout={setLayout}
+          onSupplier={supplier => change({ supplier })}
+          selected={series} setSelected={setSeries} />
+      </EvidenceProvider>}
   </main>;
 }

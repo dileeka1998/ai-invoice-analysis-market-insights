@@ -7,6 +7,7 @@ import { CanvasControls } from '../canvas/CanvasControls';
 import type { CanvasSettings } from '../canvas/CanvasControls';
 import { ReportCanvas } from '../canvas/ReportCanvas';
 import { panelNames } from '../canvas/layout';
+import { useEvidence } from '../evidence/EvidenceDialog';
 
 const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const monthLabel = (month: string) => monthFormat.format(new Date(month + '-01T00:00:00Z'));
@@ -51,7 +52,10 @@ function PricePanel({ prices, excluded, table, selected, setSelected }: PricePan
       </label>}
     {series.length ? <>
       <ReportChart key={key} category="Issue date" measure="Gross unit price" currency={series[0].currency}
-        table={table} points={series.map(p => ({ label: formatDate(p.issuedOn), value: p.unitPrice }))} />
+        field="price" table={table} points={series.map(p => ({
+          label: formatDate(p.issuedOn), value: p.unitPrice, sources: p.sources,
+          detail: [p.product, p.supplier, p.unit, formatDate(p.issuedOn)].join(' · '),
+        }))} />
       <p>{series.length === 1 ? 'One observation. More dates are needed to compare prices.'
         : 'Each observation represents one reviewed row. Dates can repeat.'}</p>
     </> : groups.size ? <p>The selected series has no observations for these filters.</p> : <div className="report-empty">
@@ -70,14 +74,20 @@ interface Props extends SeriesSelection, CanvasSettings {
 
 export function DashboardReports({ data, table, onSupplier, selected, setSelected, layout, onLayout }: Props) {
   const included = data.verified - data.excluded.spending.count;
+  const open = useEvidence();
   const dated = data.volume.reduce((count, point) => count + point.count, 0);
   return <>
     <section className="workspace-banner dashboard-kpis" aria-label="Analytics summary">
       <BannerWaves />
       <dl>
         <div><dt><DetailIcon name="compare" />Gross spending</dt>
-          {data.totals.length ? data.totals.map(({ currency, total }) =>
-            <dd key={currency}>{formatAmount(total, currency)}</dd>) : <dd>—</dd>}</div>
+          {data.totals.length ? data.totals.map(({ currency, total, sources }) =>
+            <dd key={currency}><button type="button" className="evidence-total" aria-haspopup="dialog"
+              aria-label={'View invoices for ' + formatAmount(total, currency)}
+              onClick={() => open({ field: 'total', measure: 'Gross spending', label: 'Filtered total',
+                value: formatAmount(total, currency), sources })}>
+              {formatAmount(total, currency)}<DetailIcon name="arrow" />
+            </button></dd>) : <dd>—</dd>}</div>
         <div><dt><DetailIcon name="check" />Verified invoices</dt><dd>{data.verified}</dd></div>
         <div><dt><DetailIcon name="file" />Included in spending</dt><dd>{included}</dd></div>
         <div><dt><DetailIcon name="layers" />Price observations</dt><dd>{data.prices.length}</dd></div>
@@ -95,9 +105,9 @@ export function DashboardReports({ data, table, onSupplier, selected, setSelecte
         SupplierSpend: <SpendingPanels data={data} table={table} onSupplier={onSupplier} />,
         InvoiceVolume: <section className="workspace-panel report-card volume-report">
           <h2><DetailIcon name="file" />{panelNames.InvoiceVolume}</h2>
-          <p>Invoices with an issue date ({dated} of {data.verified}). Missing amounts still count.</p>
-          {dated ? <ReportChart category="Month" measure="Invoices" table={table}
-            points={data.volume.map(p => ({ label: monthLabel(p.month), value: String(p.count) }))} />
+          <p>Invoices with an issue date ({dated} of {data.verified}). Select a count to see the invoices.</p>
+          {dated ? <ReportChart category="Month" measure="Invoices" field="date" table={table}
+            points={data.volume.map(p => ({ label: monthLabel(p.month), value: String(p.count), sources: p.sources }))} />
             : <div className="report-empty">No dated invoices in this selection.</div>}
         </section>,
         UnitPrices: <PricePanel prices={data.prices} excluded={data.excluded.prices} table={table}
@@ -122,10 +132,10 @@ function SpendingPanels({ data, table, onSupplier }: {
   return <>{data.totals.map(({ currency }) =>
     <section key={currency} className="workspace-panel report-card">
       <h2><DetailIcon name={icon} />{title} <span className="field-count">{currency}</span></h2>
-      <p>{onSupplier ? 'Select a supplier to filter all reports.' : 'Gross invoice totals by issue month, including credits.'}</p>
+      <p>{onSupplier ? 'Select a name to filter or an amount to see invoices.' : 'Gross totals include credits. Select a month’s value to see invoices.'}</p>
       <ReportChart category={onSupplier ? 'Supplier' : 'Month'} measure={onSupplier ? 'Supplier spending' : title}
-        currency={currency} table={table} onSupplier={onSupplier}
+        currency={currency} table={table} onSupplier={onSupplier} field="total"
         points={rows.filter(p => p.currency === currency).map(p =>
-          ({ label: onSupplier ? p.label : monthLabel(p.label), value: p.total, count: p.count }))} />
+          ({ label: onSupplier ? p.label : monthLabel(p.label), value: p.total, count: p.count, sources: p.sources }))} />
     </section>)}</>;
 }
