@@ -17,7 +17,7 @@ export class InvoicesService {
     const [source] = await this.invoices.verified(userId, { id, includeLineItems: true });
     if (!source || source.snapshot.status !== 'verified') throw new NotFoundException('Verified invoice unavailable.');
     const result = project(source);
-    return { ...result.invoice, lineItems: normalizedRows(result) };
+    return { ...result.invoice, totalFieldId: result.totalFieldId, lineItems: normalizedRows(result) };
   }
 
   async list(userId: string) {

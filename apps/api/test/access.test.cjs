@@ -161,8 +161,14 @@ test('analytics sources reconcile with the signed-in register, including rows ou
   const dashboard = await read('analytics/dashboard');
   assert.equal(dashboard.verified, rows.length);
   assert.equal(dashboard.excluded.spending.count, rows.length - eligible.length);
-  assert.deepEqual(dashboard.prices, prices.points.map(({ sources, ...price }) => price));
-  assert.deepEqual(dashboard.volume, volume.points.map(({ month, count }) => ({ month, count })));
+  assert.deepEqual(dashboard.prices, prices.points);
+  assert.deepEqual(dashboard.volume, volume.points);
+  assert.deepEqual(dashboard.totals.flatMap(point => point.sources.map(identity)).sort(), eligible);
+  for (const [groups, report, label] of [[dashboard.monthly, monthly, 'month'], [dashboard.bySupplier, supplier, 'supplier']]) {
+    assert.deepEqual(groups, report.points.map(point => ({
+      label: point[label], total: point.total, currency: point.currency, count: point.sources.length, sources: point.sources,
+    })));
+  }
   const sources = response => response.points.flatMap(point => point.sources.map(identity)).sort();
   assert.deepEqual(sources(supplier), eligible);
   assert.deepEqual(sources(monthly), eligible);

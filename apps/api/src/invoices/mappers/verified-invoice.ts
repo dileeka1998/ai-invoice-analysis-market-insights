@@ -88,7 +88,8 @@ export function project(source: VerifiedSource) {
   const supplier = one(vendors.map(supplierKey)) ? vendors[0] : null;
   const dates = populated.filter(f => f.label === 'date_issue').map(f => issueDate(clean(f.value)));
   const issuedOn = one(dates);
-  const totals = populated.filter(isGrandTotal).map(parseMoney);
+  const totalFields = populated.filter(isGrandTotal);
+  const totals = totalFields.map(parseMoney);
   const amount = one(totals.map(total => total.value));
   const currency = resolveCurrency(totals, populated.filter(isInvoiceCurrency));
   const issues: string[] = [];
@@ -100,7 +101,7 @@ export function project(source: VerifiedSource) {
     id, filename, revision, verifiedAt: verifiedAt.toISOString(), number: single(populated, 'document_id'),
     supplier, issuedOn, amount, currency, issues,
   };
-  return { invoice, rows: review.lineItems };
+  return { invoice, rows: review.lineItems, totalFieldId: amount ? totalFields[0]?.id : undefined };
 }
 
 function isUnitField(field: ReviewField) {

@@ -118,16 +118,16 @@ export class AnalyticsService {
     const omitted = matches.filter(invoice => invoice.issues.length);
     const breakdown = (metric: 'monthly-spend' | 'supplier-spend') =>
       spending(matches, metric).map(({ label, total, currency, sources }) =>
-        ({ label, total, currency, count: sources.length }));
+        ({ label, total, currency, count: sources.length, sources }));
     return {
       suppliers: [...suppliers.values()].sort((a, b) => a.localeCompare(b)),
       currencies: [...currencies].sort(),
       verified: matches.length,
-      totals: spending(matches, 'currency-spend').map(({ total, currency }) => ({ total, currency })),
+      totals: spending(matches, 'currency-spend').map(({ total, currency, sources }) => ({ total, currency, sources })),
       monthly: breakdown('monthly-spend'),
       bySupplier: breakdown('supplier-spend'),
-      volume: monthlyVolume(matches).map(({ month, count }) => ({ month, count })),
-      prices: prices.points.map(({ sources, ...point }) => point),
+      volume: monthlyVolume(matches),
+      prices: prices.points,
       excluded: { spending: exclusions(omitted), prices: exclusions(prices.excluded) },
     };
   }
