@@ -12,7 +12,8 @@
 @media (max-width: 760px) {
   .workspace { display: block; }
   .sidebar { gap: 1rem; padding: 1.1rem 1.4rem; }
-  .workspace-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .workspace-nav .nav-item { text-align: center; padding-inline: .2rem; font-size: .93rem; }
   .user { grid-template-columns: 1fr auto; }
   .user strong, .user span { grid-column: 1; }
   .user .error { grid-column: 1 / -1; }
