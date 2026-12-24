@@ -91,7 +91,7 @@ test('supplier summaries use all filtered pages, exact signed decimals and separ
 
 test('reopening removes list, supplier and detail access until reverified', async () => {
   const row = source('job');
-  const service = new InvoicesService({ verified: async (owner, id) =>
+  const service = new InvoicesService({ verified: async (owner, { id } = {}) =>
     owner === 'alice' && (!id || id === row.id) ? [row] : [] });
   assert.equal((await service.verified('alice', query)).included, 1);
   assert.equal((await service.verified('bob', query)).total, 0);
