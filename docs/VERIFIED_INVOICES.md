@@ -27,6 +27,8 @@ A verified record needs all four of supplier, issue date, gross total and curren
 
 ## API and checks
 
+The [analytics engine](ANALYTICS_ENGINE.md) shares the register's spending rules and provides invoice revision references for each result. Product price observations also support reviewed unit columns labelled **Unit**, **UOM** or **Unit of measure**.
+
 - `GET /api/invoices/verified` accepts `search`, `supplier`, `currency`, `from`, `to`, `eligibility` (included or excluded), `page` and `pageSize` (5, 10, 25 or 50). It returns the invoice page, counts, filter options and grouped totals.
 - `GET /api/invoices/verified/:id` returns the current verified record and its reviewed rows for an upload UUID. Foreign, missing and reopened uploads return 404 for a valid ID. Both endpoints require a session and disable caching.
 - The API reads current reviews on demand. It loads the owner's verified headers and snapshots, filters and aggregates them in application memory, then slices the invoice page. Only a detail request loads extracted line items. This trades per-request work for a single source of truth. Measure this cost before expanding to large collections.

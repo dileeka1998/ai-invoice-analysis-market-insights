@@ -24,5 +24,6 @@ This index links implementation stages to their delivered code, runnable example
 | APP-03 | CPU OCR worker, persistent extracted fields and line items, and source coordinates | [APP-03 Invoice extraction worker](../../services/extraction/README.md) |
 | APP-04 | Side-by-side source review, field and row corrections, and revision history | [APP-04 Source-side invoice review](../INVOICE_REVIEW.md) |
 | APP-05 | Explicit verification and reopening tied to a saved review revision and actor | [APP-05 Verification](../INVOICE_REVIEW.md#app-05-verification) |
+| APP-08 | Verified spending, volume and unit prices with charts, tables and shared filters | [APP-08 Analytics dashboard and API](../ANALYTICS_ENGINE.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.
