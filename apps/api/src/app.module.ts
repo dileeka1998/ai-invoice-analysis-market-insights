@@ -5,7 +5,6 @@ import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { InvoicesModule } from './invoices/invoices.module';
 import { JobsModule } from './jobs/jobs.module';
-import { MarketController } from './market/market.controller';
 import { InvoiceReviewModule } from './review/invoice-review.module';
 import { UsersModule } from './users/users.module';
 
@@ -26,7 +25,7 @@ export class AppModule {
         JobsModule.register(useMysql, auth),
         InvoiceReviewModule.register(auth),
       ],
-      controllers: [HealthController, MarketController],
+      controllers: [HealthController],
     };
   }
 }
