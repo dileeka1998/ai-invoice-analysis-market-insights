@@ -53,6 +53,35 @@ async function signIn(email, password) {
   return cookie.split(';')[0];
 }
 
+test('market data requires a session, pins one release and offers no web import', async () => {
+  const path = 'market/snapshots/' + '0'.repeat(64);
+  assert.equal((await get('market/series')).status, 401);
+  assert.equal((await get(path + '/2025-01')).status, 401);
+  const alice = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  assert.equal((await post('market/series', {}, alice)).status, 404);
+  assert.equal((await get(path + '/2025-13', alice)).status, 400);
+  assert.equal((await get('market/snapshots/latest/2025-01', alice)).status, 400);
+  assert.equal((await get(path + '/2025-01', alice)).status, 404);
+  const response = await get('market/series', alice);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const records = await response.json();
+  if (!workspace) return assert.deepEqual(records, []);
+  assert.deepEqual(new Set(records.map(r => r.series)), new Set(['wb-aluminium', 'cbsl-lkr-per-usd']));
+  for (const row of records.filter(r => r.snapshot)) {
+    assert.ok(row.sourceUrl.startsWith('https://') && row.publisher && row.unit && row.currency);
+    const endpoint = 'market/snapshots/' + row.snapshot + '/';
+    const point = await (await get(endpoint + row.coverage.first, alice)).json();
+    assert.equal(point.available, true);
+    assert.equal(point.snapshot, row.snapshot);
+    assert.equal(point.month, row.coverage.first);
+    assert.match(point.value, /^\d+\.\d{10}$/);
+    const unavailable = await (await get(endpoint + (row.coverage.missing[0] ?? '2099-12'), alice)).json();
+    assert.equal(unavailable.available, false);
+    assert.equal(unavailable.value, null);
+  }
+});
+
 test('authentication is required for listing and direct invoice requests', async () => {
   assert.equal((await get('invoices')).status, 401);
   assert.equal((await get('invoices/verified')).status, 401);
