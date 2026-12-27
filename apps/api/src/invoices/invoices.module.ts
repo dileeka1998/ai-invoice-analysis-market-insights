@@ -1,5 +1,10 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MarketController } from '../market/market.controller';
+import { MarketData } from '../market/market-data';
+import { ComparisonController } from '../market/comparison.controller';
+import { ComparisonService } from '../market/comparison.service';
+import { MappingRepository } from '../market/mapping.repository';
 import { AnalyticsController } from './controllers/analytics.controller';
 import { AnalyticsService } from './services/analytics.service';
 import { InvoicesController } from './controllers/invoices.controller';
@@ -18,8 +23,11 @@ export class InvoicesModule {
     return {
       module: InvoicesModule,
       imports: useMysql ? [authModule, TypeOrmModule.forFeature([invoiceEntity])] : [authModule],
-      controllers: [InvoicesController, AnalyticsController, WorkspaceController],
+      controllers: [InvoicesController, AnalyticsController, WorkspaceController, MarketController, ComparisonController],
       providers: [
+        MarketData,
+        MappingRepository,
+        ComparisonService,
         AnalyticsService,
         InvoicesService,
         WorkspaceService,

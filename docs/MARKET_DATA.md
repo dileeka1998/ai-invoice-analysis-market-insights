@@ -98,4 +98,4 @@ The MySQL check uses fictional values in connection-local temporary tables with 
 
 The live HTTP check uses the fictional demo account. It checks each imported snapshot against its coverage. For a manual cross-check, compare the January price with the [February 2026 Pink Sheet](https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Pink-Sheet-February-2026.pdf#page=2) and the rate with the corresponding CBSL bulletin.
 
-Phase 4.2 should verify product, grade, unit, market, price basis, currency and month before calculating a difference. Use internal purchase history for incompatible items. Monthly averages provide context only. They cannot establish a supplier's pricing decision or future costs.
+[Phase 4.2](MARKET_COMPARISONS.md) checks the verified purchase, reviewer confirmation and selected monthly sources before calculating a difference. It can show earlier purchases when a benchmark is unsuitable. Monthly averages provide context only. They cannot establish a supplier's pricing decision or future costs.

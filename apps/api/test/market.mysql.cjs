@@ -6,7 +6,7 @@ const { DataSource } = require('typeorm');
 const { loadConfig } = require('./dist/config.js');
 const { parseRelease } = require('./dist/market/release.js');
 const { storeRelease } = require('./dist/market/import.js');
-const { MarketController } = require('./dist/market/market.controller.js');
+const { MarketData } = require('./dist/market/market-data.js');
 
 async function verify() {
   const config = loadConfig().database;
@@ -23,7 +23,7 @@ async function verify() {
       await runner.query('ALTER TABLE test_' + table + ' RENAME TO ' + table);
     }
     const connection = runner.manager;
-    const read = new MarketController(connection);
+    const read = new MarketData(connection);
     const input = {
       format: 1, series: 'wb-aluminium', sha256: 'f'.repeat(64), bulletin: null,
       release: '2024-04-01', retrieved: '2024-04-15',
