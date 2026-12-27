@@ -1,7 +1,7 @@
 import { BannerWaves } from '../../../shared/ui/BannerWaves';
 import { DetailIcon } from '../../jobs/components/DetailIcon';
 import { formatAmount, formatDate } from '../../invoices/utils/format';
-import type { Dashboard, Exclusions, Price } from '../api/dashboard';
+import { seriesKey, type Dashboard, type Exclusions, type Price } from '../api/dashboard';
 import { ReportChart } from './ReportChart';
 import { CanvasControls } from '../canvas/CanvasControls';
 import type { CanvasSettings } from '../canvas/CanvasControls';
@@ -23,16 +23,17 @@ function Coverage({ excluded, name }: { excluded: Exclusions; name: string }) {
 }
 
 interface SeriesSelection {
+  saved: boolean;
   selected: string;
   setSelected: (key: string) => void;
 }
 
 type PricePanelProps = SeriesSelection & { prices: Price[]; excluded: Exclusions; table: boolean };
 
-function PricePanel({ prices, excluded, table, selected, setSelected }: PricePanelProps) {
+function PricePanel({ prices, excluded, table, selected, setSelected, saved }: PricePanelProps) {
   const groups = new Map<string, Price[]>();
   for (const price of prices) {
-    const key = JSON.stringify([price.product, price.supplier, price.unit, price.currency]);
+    const key = seriesKey(price);
     const entries = groups.get(key) ?? [];
     entries.push(price);
     groups.set(key, entries);
@@ -43,7 +44,7 @@ function PricePanel({ prices, excluded, table, selected, setSelected }: PricePan
     <h2><DetailIcon name="layers" />{panelNames.UnitPrices}</h2>
     {groups.size > 0 &&
       <label>Product, supplier, unit and currency
-        <select value={key} onChange={e => setSelected(e.target.value)}>
+        <select disabled={saved} value={key} onChange={e => setSelected(e.target.value)}>
           {!series.length && <option value={key}>Select a new series</option>}
           {[...groups].map(([value, [price]]) => <option key={value} value={value}>
             {price.product} · {price.supplier} · {price.unit} · {price.currency}
@@ -72,7 +73,7 @@ interface Props extends SeriesSelection, CanvasSettings {
   onSupplier: (supplier: string) => void;
 }
 
-export function DashboardReports({ data, table, onSupplier, selected, setSelected, layout, onLayout }: Props) {
+export function DashboardReports({ data, table, onSupplier, selected, setSelected, layout, onLayout, saved }: Props) {
   const included = data.verified - data.excluded.spending.count;
   const open = useEvidence();
   const dated = data.volume.reduce((count, point) => count + point.count, 0);
@@ -94,7 +95,7 @@ export function DashboardReports({ data, table, onSupplier, selected, setSelecte
       </dl>
       <Coverage excluded={data.excluded.spending} name="Spending" />
     </section>
-    <CanvasControls layout={layout} onLayout={onLayout} />
+    {!saved && <CanvasControls layout={layout} onLayout={onLayout} />}
     {!data.verified && !data.prices.length && !data.excluded.prices.count
       ? <section className="workspace-panel report-card">
         <h2><DetailIcon name="search" />No matching verified invoices</h2>
@@ -102,7 +103,7 @@ export function DashboardReports({ data, table, onSupplier, selected, setSelecte
       </section>
       : <ReportCanvas layout={layout} panels={{
         MonthlySpend: <SpendingPanels data={data} table={table} />,
-        SupplierSpend: <SpendingPanels data={data} table={table} onSupplier={onSupplier} />,
+        SupplierSpend: <SpendingPanels data={data} table={table} onSupplier={onSupplier} saved={saved} />,
         InvoiceVolume: <section className="workspace-panel report-card volume-report">
           <h2><DetailIcon name="file" />{panelNames.InvoiceVolume}</h2>
           <p>Invoices with an issue date ({dated} of {data.verified}). Select a count to see the invoices.</p>
@@ -110,14 +111,14 @@ export function DashboardReports({ data, table, onSupplier, selected, setSelecte
             points={data.volume.map(p => ({ label: monthLabel(p.month), value: String(p.count), sources: p.sources }))} />
             : <div className="report-empty">No dated invoices in this selection.</div>}
         </section>,
-        UnitPrices: <PricePanel prices={data.prices} excluded={data.excluded.prices} table={table}
+        UnitPrices: <PricePanel prices={data.prices} excluded={data.excluded.prices} table={table} saved={saved}
           selected={selected} setSelected={setSelected} />,
       }} />}
   </>;
 }
 
-function SpendingPanels({ data, table, onSupplier }: {
-  data: Dashboard; table: boolean; onSupplier?: Props['onSupplier'];
+function SpendingPanels({ data, table, onSupplier, saved }: {
+  data: Dashboard; table: boolean; onSupplier?: Props['onSupplier']; saved?: boolean;
 }) {
   const title = onSupplier ? panelNames.SupplierSpend : panelNames.MonthlySpend;
   const rows = onSupplier ? data.bySupplier : data.monthly;
@@ -132,9 +133,10 @@ function SpendingPanels({ data, table, onSupplier }: {
   return <>{data.totals.map(({ currency }) =>
     <section key={currency} className="workspace-panel report-card">
       <h2><DetailIcon name={icon} />{title} <span className="field-count">{currency}</span></h2>
-      <p>{onSupplier ? 'Select a name to filter or an amount to see invoices.' : 'Gross totals include credits. Select a month’s value to see invoices.'}</p>
+      <p>{onSupplier ? (saved ? 'Select an amount to see invoices.' : 'Select a name to filter or an amount to see invoices.')
+        : 'Gross totals include credits. Select a month’s value to see invoices.'}</p>
       <ReportChart category={onSupplier ? 'Supplier' : 'Month'} measure={onSupplier ? 'Supplier spending' : title}
-        currency={currency} table={table} onSupplier={onSupplier} field="total"
+        currency={currency} table={table} onSupplier={onSupplier} saved={saved} field="total"
         points={rows.filter(p => p.currency === currency).map(p =>
           ({ label: onSupplier ? p.label : monthLabel(p.label), value: p.total, count: p.count, sources: p.sources }))} />
     </section>)}</>;

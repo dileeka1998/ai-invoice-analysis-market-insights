@@ -19,6 +19,10 @@ export interface Price {
   unitPrice: string;
 }
 
+export function seriesKey(price: Price) {
+  return JSON.stringify([price.product, price.supplier, price.unit, price.currency]);
+}
+
 interface Spending {
   sources: Contribution[];
   currency: string;
@@ -33,6 +37,7 @@ export interface Exclusions {
 }
 
 export interface Dashboard {
+  version: string;
   suppliers: string[];
   currencies: string[];
   verified: number;

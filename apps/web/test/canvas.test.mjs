@@ -17,6 +17,17 @@ after(() => vite.close());
 const path = '/src/features/analytics/canvas/';
 const { default: OpenUICanvas } = await vite.ssrLoadModule(path + 'OpenUICanvas.tsx');
 const { canvasProgram, defaultLayout, togglePanel, movePanel } = await vite.ssrLoadModule(path + 'layout.ts');
+const { snapshotSeries } = await vite.ssrLoadModule('/src/features/analytics/api/workspaces.ts');
+
+test('a hidden price panel keeps a valid selection and drops one excluded by new filters', () => {
+  const prices = [{ product: 'Paper', supplier: 'North', unit: 'pack', currency: 'USD' }];
+  const selected = JSON.stringify(['Paper', 'North', 'pack', 'USD']);
+  const missing = JSON.stringify(['Paper', 'North', 'pack', 'EUR']);
+  assert.equal(snapshotSeries(['InvoiceVolume'], selected, prices), selected);
+  assert.equal(snapshotSeries(['InvoiceVolume'], missing, prices), '');
+  assert.equal(snapshotSeries(defaultLayout, missing, prices), missing);
+  assert.equal(snapshotSeries(defaultLayout, selected, []), '');
+});
 
 function* layouts(remaining, order = []) {
   if (order.length) yield order;

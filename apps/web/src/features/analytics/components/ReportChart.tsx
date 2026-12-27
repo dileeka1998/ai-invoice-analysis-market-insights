@@ -21,6 +21,7 @@ interface ChartProps {
   currency?: string;
   table: boolean;
   onSupplier?: (name: string) => void;
+  saved?: boolean;
 }
 
 function magnitude({ value }: Observation) {
@@ -48,7 +49,7 @@ function scale(points: Observation[]) {
   };
 }
 
-export function ReportChart({ points, category, measure, currency, table, onSupplier, field }: ChartProps) {
+export function ReportChart({ points, category, measure, currency, table, onSupplier, field, saved }: ChartProps) {
   const open = useEvidence();
   const [selection, setSelection] = useState<number>();
   const viewport = useRef<HTMLDivElement>(null);
@@ -87,7 +88,7 @@ export function ReportChart({ points, category, measure, currency, table, onSupp
         {points[0].count !== undefined && <th scope="col">Invoices</th>}
         <th scope="col">{measure}</th></tr></thead>
       <tbody>{sorted.map((p, i) => <tr key={i}>
-        <th scope="row">{onSupplier
+        <th scope="row">{onSupplier && !saved
           ? <button type="button" onClick={() => onSupplier(p.label)}>{p.label}</button>
           : p.label}</th>
         {p.count !== undefined && <td>{p.count}</td>}
@@ -102,8 +103,8 @@ export function ReportChart({ points, category, measure, currency, table, onSupp
     {sorted.map((p, i) => {
       const bar = axis.bar(p);
       return <div className="supplier-breakdown" key={p.label}>
-        <button type="button" className="supplier-filter" onClick={() => onSupplier(p.label)}
-          aria-label={'Filter by ' + p.label}>{p.label}</button>
+        {saved ? <span>{p.label}</span> : <button type="button" className="supplier-filter" onClick={() => onSupplier(p.label)}
+          aria-label={'Filter by ' + p.label}>{p.label}</button>}
         <button type="button" aria-label={action(p, i)} aria-haspopup="dialog" onClick={() => inspect(p)}>
           <small>{p.count} {p.count === 1 ? 'invoice' : 'invoices'}</small>
           <strong>{display(p)} <DetailIcon name="arrow" /></strong>
