@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { AnalyticsQuery, validateFilters } from '../dto/analytics-query.dto';
 import type { InvoiceFilters } from '../dto/verified-query.dto';
 import { normalizedRows, project, supplierKey } from '../mappers/verified-invoice';
@@ -119,7 +120,7 @@ export class AnalyticsService {
     const breakdown = (metric: 'monthly-spend' | 'supplier-spend') =>
       spending(matches, metric).map(({ label, total, currency, sources }) =>
         ({ label, total, currency, count: sources.length, sources }));
-    return {
+    const dashboard = {
       suppliers: [...suppliers.values()].sort((a, b) => a.localeCompare(b)),
       currencies: [...currencies].sort(),
       verified: matches.length,
@@ -130,6 +131,11 @@ export class AnalyticsService {
       prices: prices.points,
       excluded: { spending: exclusions(omitted), prices: exclusions(prices.excluded) },
     };
+    // Bind a save to the exact filtered result the user saw, including source revisions.
+    const { supplier, currency, from, to } = filters;
+    const version = createHash('sha256')
+      .update(JSON.stringify([ownerId, supplier, currency, from, to, dashboard])).digest('hex');
+    return { ...dashboard, version };
   }
 
   async report(ownerId: string, query: AnalyticsQuery) {

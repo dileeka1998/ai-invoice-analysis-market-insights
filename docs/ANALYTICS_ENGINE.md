@@ -20,7 +20,7 @@ Phase 3.3 (APP-09) adds a local OpenUI canvas below the summary. To demonstrate 
 2. Choose **Done** to close the controls. Select a supplier in the chart, then switch to **Tables**. Check that the same reports appear in the chosen order. Each spending report has a separate card for each currency. The counter tracks selected report types.
 3. **Clear filters** restores the full selection of invoices. **Customize → Reset layout** restores the four original reports without changing the filters. The summary always describes the filtered data, including metrics whose panels are hidden.
 
-The layout lasts while the Analytics page is open. Leaving the page or reloading the browser restores the defaults. Saved layouts, export and natural-language commands are separate work.
+Leaving Analytics or reloading the browser resets unsaved settings. Choose **Save workspace** to keep a copy you can reopen from **Saved workspaces**.
 
 ### How OpenUI works here
 
@@ -44,6 +44,38 @@ For a live demonstration, the North Paper demo invoice contributed USD 50.00 to 
 Every spending group, currency total and volume point carries its own `sources` array of upload IDs and revisions. Each price point also carries its exact `rowId`. Equal amounts, repeated dates or identical product names do not determine which records appear. The OpenUI layout still contains report names only.
 
 The list requests the signed-in user's verified detail for each visible reference and checks the ID, revision and price row when applicable. Opening the original checks the current review status and revision again before fetching the document. If a review was reopened, removed or replaced, use **Refresh analytics** to recompute the dashboard. The preview displays the original upload with reviewed locations. It does not edit reviews or retrieve historical versions. Changes made in another session while a preview is already open require a refresh.
+
+## Save, reopen and export a workspace
+
+Phase 3.5 (APP-11) lets each signed-in user keep private snapshots of verified analytics. A snapshot records the figures at the time of saving. Open it to reproduce a previous analysis, or switch to live data to check what has changed.
+
+1. Open **Analytics**, choose a currency and issue dates, and select **Charts** or **Tables**. Under **Customize**, move **Invoice volume** first and hide a panel. If you have eligible unit prices, choose a price series.
+2. Choose **Save workspace**, enter a name of up to 100 characters and select **Save snapshot**. The saved view opens with the name, local save time, mode and filters. Each save creates a separate copy, even if the name is reused.
+3. Reload the page. Open **Analytics → Saved workspaces** and choose **Open**. Check the totals, panel order, visible panels and selected price series. The saved view is read-only. Select a value to inspect its contributors. The same source revision checks apply as on the live dashboard.
+4. Choose **Export report** in the saved view or **Export** in the list. The standalone HTML file works offline without scripts. It shows the UTC save time, filters, summary, chosen panels in order and exclusions. Charts include relative bars alongside exact values. Use the browser's **Print → Save as PDF** for a PDF copy.
+5. Choose **Use live data** to fetch current verified results with the restored settings. Adjust the filters or layout and save again to keep another version. To remove a snapshot, leave that snapshot, open **Saved workspaces**, select its trash icon and confirm. Deleting a workspace leaves invoices and downloaded files intact.
+
+### Storage and source changes
+
+The API runs the MySQL migration for `analytics_workspaces` at startup. Each record belongs to one account. The in-memory test repository lasts only for the running process. The stored copy contains the filtered dashboard, including data for hidden panels, summary and exclusion counts, filter menu options and contributing revision references. It contains no original document files. Hiding a panel changes the report layout and leaves the summary intact.
+
+Reopening, correcting or deleting an invoice leaves saved figures in place until the snapshot is deleted. A contributor whose verified revision is no longer available cannot be previewed from the snapshot. Switch to live data for current sources. Downloaded reports can contain sensitive supplier and pricing information. Keep them private and remove any copies separately.
+
+### Workspace API
+
+All routes require a session. The server takes the owner from the session. A missing or other user's snapshot returns HTTP 404. Writes also require the app origin.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/analytics/workspaces` | List the current account's names, IDs and save times, newest first. |
+| `POST /api/analytics/workspaces` | Accept `name`, shared `filters`, ordered visible `layout`, `table` boolean, price `series` and the dashboard `version`. Return the saved workspace. |
+| `GET /api/analytics/workspaces/:id` | Reopen the stored dashboard and settings. |
+| `GET /api/analytics/workspaces/:id/report` | Download the printable HTML generated from the stored copy. |
+| `DELETE /api/analytics/workspaces/:id` | Remove one saved copy and return HTTP 204. |
+
+On save, the server recomputes the verified dashboard and compares its version with the one displayed. A mismatch returns HTTP 409. Refresh the dashboard, review the updated figures and save again. The server validates panel names and the price selection and supplies all report values itself.
+
+If a filter removes the selected price series but leaves other choices, select a new series before saving a visible **Unit prices** panel. A hidden panel keeps its selection when available and otherwise uses the first available series.
 
 ## Try the reports
 
@@ -88,7 +120,7 @@ npm.cmd --prefix apps/web test
 npm.cmd --prefix apps/web run build
 ```
 
-For the live checks, use a running local demo with fictional accounts. These requests read invoices without editing reviews. Set the port to match your installation.
+For the live checks, use a running local demo with fictional accounts. The tests read invoices without editing reviews and create, reopen, export and delete a temporary workspace. They also check that a second account cannot access it. Set the port to match your installation.
 
 ```powershell
 $env:APP01_TEST_URL = 'http://127.0.0.1:18086'

@@ -187,6 +187,57 @@ test('analytics sources reconcile with the signed-in register, including rows ou
   }
 });
 
+test('saved analytics are private, strictly validated, reproducible and removable', async () => {
+  const path = 'analytics/workspaces';
+  const alice = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  const bob = await signIn('bob@example.test', 'Invoice-Bob-2026!');
+  const data = await (await get('analytics/dashboard?currency=USD', alice)).json();
+  const body = {
+    name: '  Sales <script>alert(1)</script>  ', filters: { currency: 'USD' }, layout: ['InvoiceVolume', 'MonthlySpend'],
+    table: true, series: '', version: data.version,
+  };
+  assert.equal((await get(path)).status, 401);
+  assert.equal((await post(path, body, alice, 'http://127.0.0.1:5999')).status, 403);
+  for (const invalid of [{ name: '  ' }, { layout: [] }, { layout: ['InvoiceVolume', 'InvoiceVolume'] },
+    { layout: ['Unknown'] }, { filters: { ownerId: 'bob' } }, { filters: { to: '2026-02-30' } },
+    { snapshot: data }, { series: 'unknown' }, { table: 'false' }, { ownerId: 'bob' }]) {
+    assert.equal((await post(path, { ...body, ...invalid }, alice)).status, 400, JSON.stringify(invalid));
+  }
+  assert.equal((await post(path, { ...body, version: '0'.repeat(64) }, alice)).status, 409);
+  const response = await post(path, body, alice);
+  assert.equal(response.status, 201);
+  const item = await response.json();
+  const record = path + '/' + item.id;
+  const remove = (cookie, source = origin) => fetch(base + '/api/' + record, {
+    method: 'DELETE', headers: { Origin: source, Cookie: cookie },
+  });
+  try {
+    assert.equal(item.name, body.name.trim());
+    assert.deepEqual(item.snapshot.data, data);
+    assert.deepEqual(await (await get(record, alice)).json(), item);
+    const list = await (await get(path, alice)).json();
+    assert.deepEqual(list.find(row => row.id === item.id), { id: item.id, name: item.name, savedAt: item.savedAt });
+    assert.equal((await (await get(path, bob)).json()).some(row => row.id === item.id), false);
+    assert.equal((await get(record, bob)).status, 404);
+    assert.equal((await get(record + '/report', bob)).status, 404);
+    assert.equal((await remove(bob)).status, 404);
+    assert.equal((await remove(alice, 'http://127.0.0.1:5999')).status, 403);
+    const report = await get(record + '/report', alice);
+    assert.equal(report.status, 200);
+    assert.equal(report.headers.get('cache-control'), 'no-store');
+    assert.match(report.headers.get('content-disposition'), /attachment.*\.html/);
+    const html = await report.text();
+    assert.ok(html.includes(item.savedAt));
+    assert.ok(!html.includes('<script>'));
+    assert.match(html, /&lt;script&gt;/);
+    assert.ok(html.indexOf('Invoice volume') < html.indexOf('Monthly spending'));
+    assert.ok(!html.includes('Spending by supplier'));
+  } finally {
+    assert.equal((await remove(alice)).status, 204);
+  }
+  assert.equal((await get(record, alice)).status, 404);
+});
+
 test('sign-out revokes the session and foreign origins cannot change it', async () => {
   const cookie = await signIn('alice@example.test', 'Invoice-Alice-2026!');
   assert.equal((await post('session', { email: 'bob@example.test', password: 'Invoice-Bob-2026!' },

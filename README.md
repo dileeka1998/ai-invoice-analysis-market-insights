@@ -43,6 +43,8 @@ APP-09 adds a [customizable OpenUI report canvas](docs/ANALYTICS_ENGINE.md#custo
 
 APP-10 links [chart and table values to verified invoices](docs/ANALYTICS_ENGINE.md#trace-a-value-to-its-invoices). Select a bar or amount, then **View source** to inspect the original document and its recorded field location.
 
+APP-11 adds [private saved analytics workspaces](docs/ANALYTICS_ENGINE.md#save-reopen-and-export-a-workspace). Save a filtered dashboard, reopen its original figures and panel order, or download a printable HTML report. **Use live data** applies the same settings to current verified invoices.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

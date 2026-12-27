@@ -10,6 +10,7 @@ import { InitialWorkspace1765584000000 } from './migrations/initial-workspace.mi
 import { InvoiceReviewRevisions1765584000003 } from './migrations/invoice-review-revisions.migration';
 import { UploadJobs1765584000001 } from './migrations/upload-jobs.migration';
 import { DemoSeeder } from './seeds/demo.seeder';
+import { AnalyticsWorkspaces1765584000005 } from './migrations/analytics-workspaces.migration';
 
 @Module({})
 export class DatabaseModule {
@@ -28,7 +29,7 @@ export class DatabaseModule {
         timezone: 'Z',
         entities: [userEntity, invoiceEntity, uploadJobEntity],
         migrations: [InitialWorkspace1765584000000, UploadJobs1765584000001, ExtractedInvoices1765584000002,
-          InvoiceReviewRevisions1765584000003, ExtractionMethods1765584000004],
+          InvoiceReviewRevisions1765584000003, ExtractionMethods1765584000004, AnalyticsWorkspaces1765584000005],
         migrationsRun: true,
         migrationsTransactionMode: 'none',
         synchronize: false,
