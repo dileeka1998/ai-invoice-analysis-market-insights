@@ -45,6 +45,8 @@ APP-10 links [chart and table values to verified invoices](docs/ANALYTICS_ENGINE
 
 APP-11 adds [private saved analytics workspaces](docs/ANALYTICS_ENGINE.md#save-reopen-and-export-a-workspace). Save a filtered dashboard, reopen its original figures and panel order, or download a printable HTML report. **Use live data** applies the same settings to current verified invoices.
 
+APP-12 adds [historical market data](docs/MARKET_DATA.md). Import monthly World Bank aluminium prices and manually checked CBSL rates into versioned MySQL snapshots. The signed-in API exposes the source, coverage and exact monthly values for a specified release.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.
