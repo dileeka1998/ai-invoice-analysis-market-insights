@@ -82,6 +82,30 @@ test('market data requires a session, pins one release and offers no web import'
   }
 });
 
+test('market comparisons reference verified rows and never select a release implicitly', async () => {
+  const alice = await signIn('alice@example.test', 'Invoice-Alice-2026!');
+  const bob = await signIn('bob@example.test', 'Invoice-Bob-2026!');
+  const path = 'market/comparisons/';
+  const missing = path + '11000000-0000-4000-8000-000000000001/1/0';
+  assert.equal((await get(missing)).status, 401);
+  assert.equal((await get(missing, alice)).status, 404);
+  const register = await (await get('invoices/verified?pageSize=5', alice)).json();
+  for (const { id, revision } of register.items) {
+    const invoice = await (await get('invoices/verified/' + id, alice)).json();
+    for (const row of invoice.lineItems.slice(0, 5)) {
+      const url = path + [id, revision, row.id].join('/');
+      const response = await get(url, alice);
+      assert.equal(response.status, 200);
+      const result = await response.json();
+      assert.deepEqual(result.item.source, { id, revision, rowId: row.id });
+      assert.equal(result.item.unitPrice, row.unitPrice);
+      assert.equal(result.comparison, null);
+      assert.ok(result.reason);
+      assert.equal((await get(url, bob)).status, 404);
+    }
+  }
+});
+
 test('authentication is required for listing and direct invoice requests', async () => {
   assert.equal((await get('invoices')).status, 401);
   assert.equal((await get('invoices/verified')).status, 401);
