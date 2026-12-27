@@ -15,7 +15,7 @@ export function reference({ id, revision }: VerifiedInvoice) {
 }
 
 // The normalizer accepts at most six decimal places. Never round through Number.
-function scaled(amount: string) {
+export function scaled(amount: string) {
   const [whole, fraction = ''] = amount.split('.');
   return BigInt(whole + fraction.padEnd(6, '0'));
 }

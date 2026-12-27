@@ -3,6 +3,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { AnalyticsService } = require('../dist/invoices/services/analytics.service.js');
 const { verifiedSummary } = require('../dist/invoices/services/verified-summary.js');
+const { WorkspaceService } = require('../dist/invoices/workspaces/workspace.service.js');
+const { MemoryWorkspaces } = require('../dist/invoices/workspaces/workspace.repository.js');
+const { renderReport } = require('../dist/invoices/workspaces/report.js');
 
 const field = (label, value) => ({ id: label, label, value, source: { pageIndex: 0 } });
 const invoice = (id, date, total, currency = 'USD', vendor = 'Bright Paper') => ({
@@ -19,6 +22,39 @@ function engine(records) {
     },
   });
 }
+
+test('saved reports preserve exact totals, selected series and panel order after verification changes', async () => {
+  const paper = invoice('a', '2026-01-31', '9007199254740993.000001', 'USD', 'A & B');
+  paper.lineItems = ['pack', 'piece'].map((unit, id) => ({ id, fields: [
+    field('line_item_description', 'Paper <A4>'), field('line_item_units_of_measure', unit),
+    field('line_item_unit_price_gross', id ? '0.03125' : '800.27'),
+  ] }));
+  const api = engine([paper, invoice('b', '2026-02-01', '-1', 'EUR')]);
+  const service = new WorkspaceService(new MemoryWorkspaces(), api);
+  const filters = { from: '2026-01-01', to: '2026-02-28' };
+  const { version } = await api.dashboard('alice', filters);
+  const body = { name: 'Quarter', filters, version, table: false, layout: ['UnitPrices', 'SupplierSpend'],
+    series: JSON.stringify(['Paper <A4>', 'A & B', 'piece', 'USD']) };
+  const item = await service.save('alice', body);
+  const defaultSeries = await service.save('alice', { ...body, series: '' });
+  assert.notEqual(item.id, defaultSeries.id);
+  assert.equal(JSON.parse(defaultSeries.snapshot.series)[2], 'pack');
+  await assert.rejects(service.save('alice', { ...body, filters: {} }), { status: 409 });
+  paper.snapshot.status = 'corrected';
+  await assert.rejects(service.save('alice', body), { status: 409 });
+  const reopened = await service.open('alice', item.id);
+  assert.deepEqual(reopened.snapshot, item.snapshot);
+  const html = renderReport(reopened);
+  assert.ok(html.includes('USD 9,007,199,254,740,993.000001'));
+  assert.ok(html.includes('EUR -1.00'));
+  assert.ok(html.includes('USD 0.03125'));
+  assert.ok(!html.includes('800.27'));
+  assert.ok(html.includes('Paper &lt;A4&gt;'));
+  assert.ok(html.includes('A &amp; B'));
+  assert.ok(html.indexOf('Unit prices') < html.indexOf('Spending by supplier'));
+  assert.ok(!html.includes('Monthly spending'));
+  assert.equal(renderReport(item), html);
+});
 
 test('dashboard reconciles verified spending, volume, row currency and coverage without disclosing source records', async () => {
   const records = [
