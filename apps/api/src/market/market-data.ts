@@ -2,13 +2,19 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { DataSource } from 'typeorm';
 import { monthPattern } from './release';
 
-interface Observation {
+interface Release {
   snapshot: string;
+  publisher: string;
+  releaseLabel: string;
+  retrievedOn: string;
+  sourceUrl: string;
+  basis: string;
+  reuseNote: string;
+  coverage: { first: string; last: string; count: number; missing: string[] };
   series: string;
   currency: string;
   unit: string;
   frequency: string;
-  value: string | null;
 }
 
 const catalogue = `SELECT s.code AS series, s.title, s.basis, s.currency, s.unit, s.frequency,
@@ -30,12 +36,19 @@ export class MarketData {
     return this.db.query(catalogue + ' ORDER BY s.code, v.release_label DESC, v.imported_at DESC, v.id');
   }
 
+  async release(id: string) {
+    if (!this.db) throw new NotFoundException('Unknown market snapshot.');
+    const [row] = await this.db.query<Release[]>(catalogue + ' WHERE v.id = ?', [id]);
+    if (!row) throw new NotFoundException('Unknown market snapshot.');
+    return row;
+  }
+
   async observation(id: string, month: string) {
     if (!/^[a-f0-9]{64}$/.test(id) || !monthPattern.test(month)) {
       throw new BadRequestException('Choose a snapshot ID and a month in YYYY-MM format.');
     }
     if (!this.db) throw new NotFoundException('Unknown market snapshot.');
-    const [row] = await this.db.query<Observation[]>(`SELECT release_info.*, CAST(o.amount AS CHAR) AS value
+    const [row] = await this.db.query<(Release & { value: string | null })[]>(`SELECT release_info.*, CAST(o.amount AS CHAR) AS value
       FROM (${catalogue} WHERE v.id = ?) release_info
       LEFT JOIN market_observations o ON o.snapshot_id = release_info.snapshot AND o.period = ?`, [id, month]);
     if (!row) throw new NotFoundException('Unknown market snapshot.');

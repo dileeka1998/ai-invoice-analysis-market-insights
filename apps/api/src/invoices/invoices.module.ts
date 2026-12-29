@@ -5,6 +5,8 @@ import { MarketData } from '../market/market-data';
 import { ComparisonController } from '../market/comparison.controller';
 import { ComparisonService } from '../market/comparison.service';
 import { MappingRepository } from '../market/mapping.repository';
+import { MarketReportsController } from '../market/reports.controller';
+import { MarketReportRepository, MarketReportsService, MysqlMarketReports } from '../market/reports.service';
 import { AnalyticsController } from './controllers/analytics.controller';
 import { AnalyticsService } from './services/analytics.service';
 import { InvoicesController } from './controllers/invoices.controller';
@@ -23,11 +25,14 @@ export class InvoicesModule {
     return {
       module: InvoicesModule,
       imports: useMysql ? [authModule, TypeOrmModule.forFeature([invoiceEntity])] : [authModule],
-      controllers: [InvoicesController, AnalyticsController, WorkspaceController, MarketController, ComparisonController],
+      controllers: [InvoicesController, AnalyticsController, WorkspaceController, MarketController, ComparisonController,
+        MarketReportsController],
       providers: [
         MarketData,
         MappingRepository,
         ComparisonService,
+        MarketReportsService,
+        { provide: MarketReportRepository, useClass: useMysql ? MysqlMarketReports : MemoryWorkspaces },
         AnalyticsService,
         InvoicesService,
         WorkspaceService,

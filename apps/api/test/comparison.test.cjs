@@ -42,10 +42,13 @@ function setup(records, app) {
   };
   const market = { observation: async (snapshot, month) => ({
     snapshot, month, frequency: 'monthly', sourceUrl: 'https://example.test',
+    publisher: snapshot === commodity ? 'World Bank' : 'CBSL', releaseLabel: 'Fixture',
+    coverage: { first: '2024-04', last: '2024-08', count: 4, missing: ['2024-07'] },
     ...(snapshot === commodity
       ? { series: 'wb-aluminium', currency: 'USD', unit: 'metric tonne', value: month === '2024-07' ? null : '2500.0000000000' }
       : { series: 'cbsl-lkr-per-usd', currency: 'LKR', unit: 'USD', value: month === '2024-05' ? '10.0000000000' : null }),
   }) };
+  market.release = snapshot => market.observation(snapshot, '2024-05');
   if (app) {
     Object.assign(app.get(InvoicesRepository), repository);
     Object.assign(app.get(MappingRepository), mappings);
@@ -135,7 +138,8 @@ test('market HTTP routes enforce ownership, origin, explicit confirmation, revis
   const app = await createApplication({ host: '127.0.0.1', port: 0, publicOrigin: origin,
     sessionSecret: randomUUID(), demo: true }, true);
   t.after(() => app.close());
-  setup([invoice()], app);
+  const records = [invoice()];
+  setup(records, app);
   await app.listen(0, '127.0.0.1');
   const base = await app.getUrl() + '/api/';
   const request = (path, cookie, method = 'GET', body, source = origin) => fetch(base + path, {
@@ -164,8 +168,58 @@ test('market HTTP routes enforce ownership, origin, explicit confirmation, revis
   assert.equal((await request(read.replace('/4/0', '/4/1'), alice)).status, 404);
   const response = await request(read, alice);
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.equal((await response.json()).status, 'matched');
+  const result = await response.json();
+  assert.equal(result.status, 'matched');
+  const reports = 'market/reports';
+  const save = { ...ref, commodity, fx, name: '  Ingot <script>review</script>  ', version: result.version,
+    end: '2024-08', selected: '2024-07' };
+  assert.equal((await request(reports, '')).status, 401);
+  assert.equal((await request(reports, bob, 'POST', save)).status, 404);
+  assert.equal((await request(reports, alice, 'POST', save, 'http://localhost:1111')).status, 403);
+  for (const bad of [{ name: ' ' }, { name: 'x'.repeat(101) }, { owner: 'bob' }, { comparison: {} },
+    { rowId: -1 }, { end: '2024-13' }, { selected: '2024-03' }, { version: 'invalid' }]) {
+    assert.equal((await request(reports, alice, 'POST', { ...save, ...bad })).status, 400);
+  }
+  assert.equal((await request(reports, alice, 'POST', { ...save, version: '0'.repeat(64) })).status, 409);
+  const savedResponse = await request(reports, alice, 'POST', save);
+  assert.equal(savedResponse.status, 201);
+  const report = await savedResponse.json();
+  assert.equal(report.name, save.name.trim());
+  assert.equal(report.snapshot.selected, '2024-07');
+  assert.equal(report.snapshot.trend.length, 5);
+  assert.equal(report.snapshot.trend[3].value, null);
+  assert.deepEqual(report.snapshot.result, result);
+  const url = reports + '/' + report.id;
+  assert.deepEqual(await (await request(reports, bob)).json(), []);
+  assert.deepEqual(await (await request('analytics/workspaces', alice)).json(), []);
+  assert.equal((await request(url, bob)).status, 404);
+  assert.equal((await request(url + '/report', bob)).status, 404);
+  assert.equal((await request(url, bob, 'DELETE')).status, 404);
+  assert.equal((await request(url, alice, 'DELETE', undefined, 'http://localhost:1111')).status, 403);
   assert.equal((await request(map, bob, 'DELETE')).status, 404);
   assert.equal((await request(map, alice, 'DELETE')).status, 204);
   assert.equal((await (await request(read, alice)).json()).reason, 'confirmation-required');
+  assert.equal((await request(reports, alice, 'POST', save)).status, 409);
+  assert.deepEqual(await (await request(url, alice)).json(), report);
+  const file = await request(url + '/report', alice);
+  assert.match(file.headers.get('content-disposition'), /attachment.*market-report-/);
+  assert.equal(file.headers.get('cache-control'), 'no-store');
+  const html = await file.text();
+  assert.doesNotMatch(html, /<script>/);
+  for (const value of ['&lt;script&gt;', '20.00%', '25.00', confirmation.evidence, commodity, fx, 'Missing']) {
+    assert.ok(html.includes(value), value);
+  }
+  assert.equal((await request(url, alice, 'DELETE')).status, 204);
+  assert.equal((await request(url, alice)).status, 404);
+
+  records[0] = invoice({ label: 'Paper', unit: 'ream' });
+  records.push(invoice({ id: randomUUID(), label: 'Paper', unit: 'ream', date: '2024-01-01', supplier: 'Former supplier' }));
+  const history = await (await request('market/comparisons/' + row, alice)).json();
+  const previous = { ...ref, name: 'Paper', version: history.version };
+  const copy = await (await request(reports, alice, 'POST', previous)).json();
+  assert.equal(copy.snapshot.result.status, 'internal-history');
+  records.pop();
+  assert.equal((await request(reports, alice, 'POST', previous)).status, 409);
+  const archived = await request(reports + '/' + copy.id + '/report', alice);
+  assert.match(await archived.text(), /Former supplier/);
 });

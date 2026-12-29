@@ -21,7 +21,7 @@ export class ComparisonController {
   @Header('Cache-Control', 'no-store')
   compare(@Req() request: SignedInRequest, @Param(strict(RowParams)) params: Readonly<RowParams>,
     @Query(strict(ReleaseQuery)) releases: Readonly<ReleaseQuery>) {
-    return this.comparisons.compare(request.session.userId, reference(params), releases);
+    return this.comparisons.view(request.session.userId, reference(params), releases);
   }
 
   @Put('mappings/:id/:revision/:rowId')

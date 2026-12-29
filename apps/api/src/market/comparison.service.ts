@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { normalizedRows, project } from '../invoices/mappers/verified-invoice';
 import type { VerifiedSource } from '../invoices/models/verified-invoice';
 import { InvoicesRepository } from '../invoices/repositories/invoices.repository';
@@ -12,7 +13,7 @@ function purchases(record: VerifiedSource) {
   const reviewed = project(record);
   const { id, revision, supplier, issuedOn } = reviewed.invoice;
   return normalizedRows(reviewed).map(row => ({
-    source: { id, revision, rowId: row.id }, supplier, issuedOn, description: row.description,
+    source: { id, revision, rowId: row.id }, filename: record.filename, supplier, issuedOn, description: row.description,
     unit: row.unit, unitPrice: row.unitPrice, currency: record.snapshot.currencyUnresolved ? null : row.currency,
     quantity: row.quantity, amount: row.amount,
   }));
@@ -84,6 +85,13 @@ export class ComparisonService {
       if (reason) throw new BadRequestException('Cannot confirm this row: ' + reason);
     }
     return this.mappings.change(owner, ref, confirmation);
+  }
+
+  async view(owner: string, ref: RowRef, releases: ReleaseQuery) {
+    const result = await this.compare(owner, ref, releases);
+    const version = createHash('sha256')
+      .update(JSON.stringify([releases.commodity, releases.fx, result])).digest('hex');
+    return { ...result, version };
   }
 
   async compare(owner: string, ref: RowRef, releases: ReleaseQuery) {
