@@ -1,13 +1,13 @@
 import { Component, Fragment, lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
-import type { Layout, Panel } from './layout';
+import type { CanvasPanel, Layout, marketLayout, Panel } from './layout';
 
 const OpenUICanvas = lazy(() => import('./OpenUICanvas'));
 
-export interface CanvasProps {
-  layout: Layout;
-  panels: Record<Panel, ReactNode>;
-}
+export type CanvasProps = (
+  | { layout: Layout; panels: Record<Panel, ReactNode> }
+  | { layout: typeof marketLayout; panels: Record<typeof marketLayout[number], ReactNode> }
+) & { panels: Partial<Record<CanvasPanel, ReactNode>> };
 
 function StandardCanvas({ layout, panels }: CanvasProps) {
   return <div className="dashboard-grid" data-renderer="standard">

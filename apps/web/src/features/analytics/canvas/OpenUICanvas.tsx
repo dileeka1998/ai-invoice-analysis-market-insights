@@ -2,15 +2,14 @@ import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createLibrary, defineComponent, Renderer } from '@openuidev/react-lang';
 import { z } from 'zod/v4';
-import { canvasProgram, panelNames } from './layout';
-import type { Panel } from './layout';
+import { canvasNames, canvasProgram, type CanvasPanel } from './layout';
 import type { CanvasProps } from './ReportCanvas';
 
 const Reports = createContext<CanvasProps['panels'] | null>(null);
 
-function report(name: Panel) {
+function report(name: CanvasPanel) {
   return defineComponent({
-    name, description: panelNames[name], props: z.object({}),
+    name, description: canvasNames[name], props: z.object({}),
     component: function Report() {
       const panels = useContext(Reports);
       if (!panels) throw new Error('Missing report data.');
@@ -23,13 +22,18 @@ const monthly = report('MonthlySpend');
 const suppliers = report('SupplierSpend');
 const volume = report('InvoiceVolume');
 const prices = report('UnitPrices');
+const comparison = report('MarketComparison');
+const reference = report('MarketReference');
+const history = report('MarketHistory');
 const canvas = defineComponent({
   name: 'AnalyticsCanvas', description: 'Arrange verified invoice reports in the selected order.',
-  props: z.object({ items: z.array(z.union([monthly.ref, suppliers.ref, volume.ref, prices.ref])) }),
+  props: z.object({ items: z.array(z.union([monthly.ref, suppliers.ref, volume.ref, prices.ref,
+    comparison.ref, reference.ref, history.ref])) }),
   component: ({ props, renderNode }) =>
     <div className="dashboard-grid" data-renderer="openui">{renderNode(props.items)}</div>,
 });
-const library = createLibrary({ root: 'AnalyticsCanvas', components: [canvas, monthly, suppliers, volume, prices] });
+const library = createLibrary({ root: 'AnalyticsCanvas',
+  components: [canvas, monthly, suppliers, volume, prices, comparison, reference, history] });
 
 export default function OpenUICanvas({ layout, panels, fallback }: CanvasProps & { fallback: ReactNode }) {
   const [invalid, setInvalid] = useState(false);

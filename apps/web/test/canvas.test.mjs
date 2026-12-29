@@ -16,7 +16,7 @@ after(() => vite.close());
 
 const path = '/src/features/analytics/canvas/';
 const { default: OpenUICanvas } = await vite.ssrLoadModule(path + 'OpenUICanvas.tsx');
-const { canvasProgram, defaultLayout, togglePanel, movePanel } = await vite.ssrLoadModule(path + 'layout.ts');
+const { canvasProgram, defaultLayout, marketLayout, togglePanel, movePanel } = await vite.ssrLoadModule(path + 'layout.ts');
 const { snapshotSeries } = await vite.ssrLoadModule('/src/features/analytics/api/workspaces.ts');
 
 test('a hidden price panel keeps a valid selection and drops one excluded by new filters', () => {
@@ -55,6 +55,18 @@ test('only registered, distinct reports can enter a nonempty OpenUI program', ()
   for (const layout of [[], ['UnitPrices', 'UnitPrices'], ['Unknown'], ['MonthlySpend(), Query'], ['constructor']]) {
     assert.throws(() => canvasProgram(layout), /Invalid report layout/);
   }
+});
+
+test('the live market canvas stays separate from saved dashboard layouts and keeps data out of OpenUI', () => {
+  const panels = Object.fromEntries(marketLayout.map(name =>
+    [name, createElement('section', null, 'Private row / ' + name)]));
+  const html = renderToStaticMarkup(createElement(OpenUICanvas, { layout: marketLayout, panels }));
+  assert.match(html, /data-renderer="openui"/);
+  assert.deepEqual(Array.from(html.matchAll(/<section>(.*?)<\/section>/g), match => match[1]),
+    ['Private row / MarketComparison', 'Private row / MarketReference', 'Private row / MarketHistory']);
+  assert.doesNotMatch(canvasProgram(marketLayout), /Private row/);
+  assert.throws(() => canvasProgram(['MarketComparison', 'UnitPrices']), /Invalid report layout/);
+  assert.throws(() => canvasProgram(['MarketHistory']), /Invalid report layout/);
 });
 
 test('removing a report preserves order, restoring it appends it, and one report stays visible', () => {
