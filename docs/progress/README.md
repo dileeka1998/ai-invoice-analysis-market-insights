@@ -30,5 +30,6 @@ This index links implementation stages to their delivered code, runnable example
 | APP-11 | Private MySQL snapshots, restored filters and report panels, and printable HTML exports | [APP-11 Saved analytics workspaces](../ANALYTICS_ENGINE.md#save-reopen-and-export-a-workspace) |
 | APP-12 | Monthly aluminium prices and Sri Lankan exchange rates with source records, versioned imports and explicit gaps | [APP-12 Historical market data](../MARKET_DATA.md) |
 | APP-13 | Reviewer-confirmed aluminium comparisons, precise unit and currency conversion, and internal purchase history | [APP-13 Compare verified purchases](../MARKET_COMPARISONS.md) |
+| APP-14 | Live OpenUI market comparison, release coverage, price charts, reviewer evidence and purchase history | [APP-14 Market insights](../MARKET_INSIGHTS.md) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.

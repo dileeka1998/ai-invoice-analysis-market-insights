@@ -49,6 +49,8 @@ APP-12 adds [historical market data](docs/MARKET_DATA.md). Import monthly World 
 
 APP-13 adds [reviewer-confirmed market comparisons](docs/MARKET_COMPARISONS.md). Compare a verified aluminium ingot purchase with a selected monthly reference, inspect missing prerequisites or review earlier matching purchases. The guide includes an isolated demonstration with a fictional invoice.
 
+APP-14 adds [Market insights](docs/MARKET_INSIGHTS.md) to live Analytics. Select a verified row, inspect its source, explore a release and confirm or revoke a supported match.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.
