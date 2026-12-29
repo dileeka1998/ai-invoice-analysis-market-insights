@@ -63,7 +63,7 @@ function InvoiceEntry({ source, onOpen, onSessionExpired, onRefresh }: Handlers 
       {row && <span className="evidence-row">Line item ID {row.id} · {row.description}</span>}
     </div>
     <div className="evidence-amount">
-      <small>{row ? 'Unit price per ' + row.unit : 'Invoice total'}</small>
+      <small>{row ? (row.unit ? 'Unit price per ' + row.unit : 'Unit price') : 'Invoice total'}</small>
       <strong>{row ? formatAmount(row.unitPrice, row.currency) : formatAmount(invoice.amount, invoice.currency)}</strong>
     </div>
     <button className="secondary" type="button" onClick={() => onOpen(entry)}>

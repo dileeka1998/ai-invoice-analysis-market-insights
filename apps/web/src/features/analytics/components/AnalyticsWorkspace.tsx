@@ -10,6 +10,7 @@ import { defaultLayout } from '../canvas/layout';
 import { snapshotSeries, type SavedWorkspace } from '../api/workspaces';
 import { savedTime, WorkspaceActions } from './WorkspaceActions';
 import './analytics.css';
+import { MarketWorkspace } from '../market/MarketWorkspace';
 
 function choices(values: string[] = [], current: string) {
   return (current && !values.includes(current) ? [current, ...values] : values)
@@ -18,6 +19,7 @@ function choices(values: string[] = [], current: string) {
 
 export function AnalyticsWorkspace({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [filters, setFilters] = useState(initialFilters);
+  const [market, setMarket] = useState(false);
   const [table, setTable] = useState(false);
   const [series, setSeries] = useState('');
   const [layout, setLayout] = useState(defaultLayout);
@@ -28,8 +30,8 @@ export function AnalyticsWorkspace({ onSessionExpired }: { onSessionExpired: () 
   const invalid = Boolean(filters.from && filters.to && filters.from > filters.to);
 
   useEffect(() => {
-    document.title = 'Analytics | ' + PRODUCT_NAME;
-  }, []);
+    document.title = (market ? 'Market insights' : 'Analytics') + ' | ' + PRODUCT_NAME;
+  }, [market]);
 
   useEffect(() => {
     if (invalid || saved) return;
@@ -67,10 +69,14 @@ export function AnalyticsWorkspace({ onSessionExpired }: { onSessionExpired: () 
     setFilters(current => ({ ...current, ...update }));
   }
 
+  if (market) return <MarketWorkspace onBack={() => setMarket(false)} onSessionExpired={onSessionExpired} />;
+
   return <main className="workspace-page analytics-workspace">
     <header>
       <div><h1>Analytics</h1><p>{saved ? 'Saved analysis' : 'Verified invoices by issue date'}</p></div>
       <div className="analytics-actions">
+        {!saved && <button type="button" className="secondary" onClick={() => setMarket(true)}>
+          <DetailIcon name="activity" />Market insights</button>}
         {!saved && <div role="group" aria-label="Report view">
           <button type="button" aria-pressed={!table} onClick={() => setTable(false)}>
             <DetailIcon name="compare" />Charts</button>
