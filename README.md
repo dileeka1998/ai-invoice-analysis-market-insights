@@ -51,6 +51,8 @@ APP-13 adds [reviewer-confirmed market comparisons](docs/MARKET_COMPARISONS.md).
 
 APP-14 adds [Market insights](docs/MARKET_INSIGHTS.md) to live Analytics. Select a verified row, inspect its source, explore a release and confirm or revoke a supported match.
 
+APP-15 adds [private market reports](docs/MARKET_INSIGHTS.md#save-and-export-a-market-report). Save the purchase outcome and chart, reopen the read-only snapshot or download a report. Market reports and analytics workspaces offer PDF by default, plus Excel, CSV and HTML.
+
 ## Implementation progress
 
 See the [stage index](docs/progress/README.md) for delivered work and reproducible checks.

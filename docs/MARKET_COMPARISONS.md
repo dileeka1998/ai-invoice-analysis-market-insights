@@ -87,3 +87,5 @@ Get-Content -Raw apps/api/test/comparison.mysql.cjs | docker compose -p $project
 ```
 
 The fictional 15 January 2026 purchase of 500 kg at LKR 1,100/kg produced a reference of LKR 972.9331822/kg and a difference of LKR 127.0668178/kg (+13.06%) with those releases. These figures check the calculation. They are separate from extraction accuracy and from actual procurement outcomes.
+
+With the Phase 4.4 migration installed, the isolated test also saves a [private market report](MARKET_INSIGHTS.md#save-and-export-a-market-report) in a temporary table, checks account isolation, revokes the live confirmation and verifies the original evidence in the export before deleting the test copy.

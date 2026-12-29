@@ -31,5 +31,6 @@ This index links implementation stages to their delivered code, runnable example
 | APP-12 | Monthly aluminium prices and Sri Lankan exchange rates with source records, versioned imports and explicit gaps | [APP-12 Historical market data](../MARKET_DATA.md) |
 | APP-13 | Reviewer-confirmed aluminium comparisons, precise unit and currency conversion, and internal purchase history | [APP-13 Compare verified purchases](../MARKET_COMPARISONS.md) |
 | APP-14 | Live OpenUI market comparison, release coverage, price charts, reviewer evidence and purchase history | [APP-14 Market insights](../MARKET_INSIGHTS.md) |
+| APP-15 | Private market snapshots, reviewer evidence and PDF, Excel, CSV and HTML downloads | [APP-15 Save and export a market report](../MARKET_INSIGHTS.md#save-and-export-a-market-report) |
 
 Model execution and full benchmark scoring are separate stages. The DATA-03 examples and tests run without private data or model weights. Passing them establishes contract consistency, not extraction accuracy.

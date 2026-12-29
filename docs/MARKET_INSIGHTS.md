@@ -14,11 +14,36 @@ Open **Analytics → Market insights** in the live workspace. If you have opened
 
 **Refresh** reloads the register and releases and resets the selection and unsaved evidence. Changing the purchase clears the evidence draft. Changing releases for the same row preserves it. A stale or reopened review requires fresh verification or a reload.
 
+## Save and export a market report
+
+Phase 4.4 adds **Saved market reports** in Market insights. Dashboard workspaces remain separate.
+
+1. Choose the verified purchase. Optionally select the source releases, chart window and highlighted month. When the comparison and any selected chart finish loading, choose **Save report**, give it a name and choose **Save snapshot**.
+2. A read-only copy opens. A matched row preserves the reference price, difference, currency, unit conversion and recorded evidence. Other rows preserve the reason, missing fields and any earlier purchases returned for that row. The report excludes unsubmitted form entries. Saving never confirms a match.
+3. **Saved market reports** lists your copies, newest first. Open one to inspect the stored values. Selecting another bar changes the on-screen readout only. **Inspect invoice** checks the current revision. A reopened, changed or deleted invoice may prevent source preview while the saved values remain available.
+4. Choose **Export report** or **Export** in the saved list. **PDF** is selected each time. You can also choose Excel (.xlsx), CSV or HTML. Select **Download** to create the file or **Cancel** to leave without exporting. All formats use the original saved chart month and include supplier details, source references and recorded confirmation notes. Keep downloads private and review the source reuse notes before sharing.
+5. In Excel, open **Report** to read the section summaries and see the highlighted chart month. Use **Data** to filter the individual fields and observations. Numeric prices retain their units in a separate column.
+6. Choose **Use live data** to return to the current register. Delete a copy from the saved list after leaving it. Deleting an invoice or revoking a confirmation leaves existing reports intact. Deleting a report leaves invoices, decisions and downloaded copies intact.
+
+### Storage and API
+
+The API runs migration `MarketReports1765584000008` on startup with MySQL. The new `market_reports` table stores each owner's named snapshots in JSON. In-memory demo storage lasts only for the API process lifetime. Each save creates a new record.
+
+| Request | Purpose |
+| --- | --- |
+| `GET /api/market/reports` | List names, IDs and save times for the current account. |
+| `POST /api/market/reports` | Recheck and save one comparison. |
+| `GET /api/market/reports/:id` | Read a saved snapshot without querying current prices. |
+| `GET /api/market/reports/:id/report` | Download the printable HTML snapshot. |
+| `DELETE /api/market/reports/:id` | Remove this private copy. |
+
+Use the current session and the application origin for writes. Send `name` (1–100 characters), invoice `id`, numeric `revision` and `rowId`, and the `version` from the live comparison. Include the same explicit `commodity` and `fx` snapshot IDs when selected. With a commodity, also send `end` and `selected` as YYYY-MM within the displayed window. The server derives up to six observations from that release, preserving gaps. It calculates comparisons using the invoice month regardless of the chart selection.
+
+Before saving, the API recomputes the comparison for this account. A different revision, decision or eligible purchase history can cause HTTP 409. Refresh and inspect the live result before saving again. Missing or inaccessible records return 404. The server rejects client-supplied prices and evidence in report requests.
+
 ## Implementation and checks
 
-The local OpenUI program contains three registered panel names. React holds invoice data and reviewer evidence. The standard renderer provides a fallback. The [comparison API](MARKET_COMPARISONS.md) checks ownership, revision, eligibility and source months and calculates prices. The browser scales bars and formats decimal strings. The timeline requests at most six monthly observations per window. Only the explicit confirmation and revocation actions write reviewer decisions.
-
-Market panels are live. Saved dashboard workspaces and exports retain their existing four report types. Phase 4.4 covers saved market reports.
+The local OpenUI program contains three registered panel names. React holds invoice data and reviewer evidence. The standard renderer provides a fallback. The [comparison API](MARKET_COMPARISONS.md) checks ownership, revision, eligibility and source months and calculates prices. The browser scales bars and formats decimal strings. The live timeline requests at most six monthly observations per window. Only the explicit confirmation and revocation actions write reviewer decisions.
 
 Run from the repository root.
 
