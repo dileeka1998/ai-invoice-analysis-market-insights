@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 process.env.OPENUI_TELEMETRY_DISABLED = '1';
 const vite = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   esbuild: { jsx: 'automatic' },
   optimizeDeps: { noDiscovery: true },
 });

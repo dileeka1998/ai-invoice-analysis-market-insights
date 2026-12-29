@@ -1,6 +1,7 @@
 import { request, requestResponse } from '../../../shared/api/client';
 import { seriesKey, type Dashboard, type DashboardFilters, type Price } from './dashboard';
 import type { Layout } from '../canvas/layout';
+import type { ReportFormat } from '../exports/report';
 
 export interface WorkspaceSummary {
   id: string;
@@ -48,12 +49,22 @@ export function removeWorkspace(id: string) {
   return request<void>(path + '/' + encodeURIComponent(id), { method: 'DELETE' });
 }
 
-export async function downloadReport(id: string) {
-  const response = await requestResponse(path + '/' + encodeURIComponent(id) + '/report');
-  const url = URL.createObjectURL(await response.blob());
+export async function downloadReport(id: string, format: ReportFormat) {
+  return downloadFile(path, id, 'invoice-report-', format, async () => {
+    const { analyticsReport } = await import('../exports/report');
+    return analyticsReport(await openWorkspace(id));
+  });
+}
+
+export async function downloadFile(endpoint: string, id: string, prefix: string, format: ReportFormat,
+  load: () => Promise<import('../exports/report').Report>) {
+  const blob = format === 'html'
+    ? await (await requestResponse(endpoint + '/' + encodeURIComponent(id) + '/report')).blob()
+    : await (await import('../exports/files')).createFile(await load(), format);
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'invoice-report-' + id + '.html';
+  link.download = prefix + id + '.' + format;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

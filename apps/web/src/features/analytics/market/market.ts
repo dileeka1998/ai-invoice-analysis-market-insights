@@ -10,6 +10,7 @@ export interface Release {
   sourceUrl: string;
   retrievedOn: string;
   basis: string;
+  reuseNote: string;
   coverage: { first: string; last: string; count: number; missing: string[] };
 }
 
@@ -26,6 +27,7 @@ export interface RowRef {
 
 export type Purchase = Pick<InvoiceDetail['lineItems'][number], 'description' | 'unit' | 'currency' | 'unitPrice'> & {
   source: RowRef;
+  filename: string;
   supplier: string | null;
   issuedOn: string | null;
 };
@@ -60,6 +62,7 @@ export interface Confirmation {
 }
 
 export interface Result {
+  version: string;
   item: Purchase;
   month: string | null;
   status: 'matched' | 'internal-history' | 'unavailable';
@@ -86,7 +89,7 @@ export async function getReleases(signal: AbortSignal) {
 export function getComparison(ref: RowRef, commodity: string, fx: string, signal: AbortSignal) {
   const params = new URLSearchParams();
   if (commodity) params.set('commodity', commodity);
-  if (commodity && fx) params.set('fx', fx);
+  if (fx) params.set('fx', fx);
   return request<Result>('market/comparisons/' + rowPath(ref) + (params.size ? '?' + params : ''), { signal });
 }
 

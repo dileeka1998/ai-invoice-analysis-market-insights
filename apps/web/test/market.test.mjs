@@ -4,13 +4,27 @@ import { createServer } from 'vite';
 
 const vite = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
 const market = await vite.ssrLoadModule('/src/features/analytics/market/market.ts');
+const { saveReport } = await vite.ssrLoadModule('/src/features/analytics/market/reports.ts');
 const ref = { id: 'demo', revision: 4, rowId: 0 };
 const signal = new AbortController().signal;
+
+test('save pins the revision, releases and chart window without submitting prices or reviewer data', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
+  const chart = { end: '2026-02', selected: '2025-12', data: [{ value: 99 }] };
+  await saveReport('Private', { ...ref, unitPrice: 999 }, 'version', 'a', 'b', chart);
+  await saveReport('History', ref, 'version', '', '', chart);
+  const [[url, first], [, second]] = fetch.mock.calls.map(c => c.arguments);
+  assert.equal(url, '/api/market/reports');
+  assert.equal(first.method, 'POST');
+  assert.deepEqual(JSON.parse(first.body), { name: 'Private', ...ref, version: 'version', commodity: 'a',
+    fx: 'b', end: '2026-02', selected: '2025-12' });
+  assert.deepEqual(JSON.parse(second.body), { name: 'History', ...ref, version: 'version' });
+});
 
 test('the request pins the actual row and revision and uses only explicit releases', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}));

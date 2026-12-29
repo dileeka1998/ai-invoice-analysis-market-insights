@@ -36,7 +36,32 @@ body:has(.saved-dialog[open]) { overflow: hidden; }
 .saved-dialog li > div:first-child { flex: 1 1 12rem; min-width: 0; }
 .saved-dialog small { display: block; margin-top: .25rem; }
 .saved-buttons { gap: .4rem; }
-.saved-buttons button:last-child { color: #994524; }
+.saved-dialog li .saved-buttons button:last-child { color: #994524; }
+.export-dialog { width: min(32rem, 95vw); }
+.export-dialog fieldset {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  gap: .5rem;
+}
+.export-dialog legend { font-size: .85rem; font-weight: 650; padding: 0 0 .65rem; }
+.export-dialog .export-choice {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  border: 1px solid var(--hairline);
+  cursor: pointer;
+}
+.export-choice:has(:checked) { background: #edf8f4; border-color: var(--accent); }
+.export-choice:hover { border-color: var(--accent); }
+.export-choice > span > span { display: block; font-size: .82rem; font-weight: 400; color: var(--tone); }
+.export-dialog .export-choice small { display: inline; font-size: .78rem; font-weight: 400; }
+.export-dialog input[type=radio] { width: 1rem; height: 1rem; margin: 0; padding: 0; accent-color: var(--accent); flex: none; }
+.export-dialog .saved-buttons { justify-content: flex-end; margin-top: 1.2rem; }
 .saved-buttons .secondary:disabled { cursor: default; }
 @container analytics (max-width: 42rem) {
   .analytics-workspace .analytics-actions { justify-content: flex-start; }

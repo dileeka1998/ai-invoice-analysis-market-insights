@@ -5,18 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test test/canvas.test.mjs test/evidence.test.mjs test/market.test.mjs",
+    "test": "node --test test/canvas.test.mjs test/evidence.test.mjs test/market.test.mjs test/exports.test.mjs",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
     "@openuidev/react-lang": "^1.3.0",
     "pdfjs-dist": "6.5.438",
+    "pdfmake": "^0.3.16",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "write-excel-file": "^4.1.24",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/pdfmake": "^0.3.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
