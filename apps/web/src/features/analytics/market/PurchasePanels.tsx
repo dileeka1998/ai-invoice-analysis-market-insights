@@ -16,10 +16,10 @@ interface Props {
   result?: Result;
   saving: boolean;
   error: string;
-  decide: (decision: Confirmation | null) => void;
+  decide?: (decision: Confirmation | null) => void;
 }
 
-function ConfirmationForm({ saving, decide }: Pick<Props, 'saving' | 'decide'>) {
+function ConfirmationForm({ saving, decide }: Required<Pick<Props, 'saving' | 'decide'>>) {
   return <form className="market-confirm" onSubmit={event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -80,16 +80,16 @@ export function Comparison({ result, decide, saving, error }: Props) {
     </div>}
     {!result && <p>Select a verified line item to check whether it qualifies.</p>}
     {/* A release change reloads the comparison. Preserve the draft only for this revision and row. */}
-    {(!result || result.reason === 'confirmation-required') && <div hidden={!result}>
+    {decide && (!result || result.reason === 'confirmation-required') && <div hidden={!result}>
       <ConfirmationForm saving={saving || !result} decide={decide} />
     </div>}
     {mapping && <div className="market-decision">
       <strong><DetailIcon name="check" />Confirmed · {mapping.confirmation.purityPercent}% purity</strong>
       <p>{mapping.confirmation.evidence}</p>
       <small>{new Date(mapping.confirmedAt).toLocaleString()}</small>
-      <button className="secondary" disabled={saving} onClick={() => {
+      {decide && <button className="secondary" disabled={saving} onClick={() => {
         if (window.confirm('Revoke the confirmation for this verified row?')) decide(null);
-      }}>Revoke confirmation</button>
+      }}>Revoke confirmation</button>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
   </section>;

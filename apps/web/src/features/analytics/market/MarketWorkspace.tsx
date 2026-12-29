@@ -10,7 +10,10 @@ import { EvidenceProvider } from '../evidence/EvidenceDialog';
 import { getComparison, getReleases, price, rowPath, saveDecision, type Confirmation } from './market';
 import { marketError, useMarketData } from './useMarketData';
 import { Comparison, History, SourceButton } from './PurchasePanels';
-import { Reference } from './Reference';
+import { Reference, useChart } from './Reference';
+import { SavedActions, savedTime } from '../components/WorkspaceActions';
+import { marketReports, saveReport, type SavedMarket } from './reports';
+import type { Purchase, Release } from './market';
 import './market.css';
 
 interface Props {
@@ -20,13 +23,69 @@ interface Props {
 
 export function MarketWorkspace(props: Props) {
   const [version, setVersion] = useState(0);
+  const [saved, setSaved] = useState<SavedMarket>();
   const refresh = () => setVersion(v => v + 1);
   return <EvidenceProvider key={version} onRefresh={refresh} onSessionExpired={props.onSessionExpired}>
-    <MarketView {...props} refresh={refresh} />
+    {saved ? <SavedView key={saved.id} {...props} report={saved} open={setSaved} live={() => setSaved(undefined)} />
+      : <MarketView {...props} refresh={refresh} open={setSaved} />}
   </EvidenceProvider>;
 }
 
-function MarketView({ onBack, onSessionExpired, refresh }: Props & { refresh: () => void }) {
+function PurchaseBanner({ item }: { item: Purchase }) {
+  return <section className="workspace-banner market-purchase" aria-label="Selected purchase">
+    <BannerWaves />
+    <div>
+      <small>{item.supplier || 'Unknown supplier'} · {formatDate(item.issuedOn)}</small>
+      <h2>{item.description || 'Missing description'}</h2>
+      <small>{item.filename} · Revision {item.source.revision} · Row ID {item.source.rowId}</small>
+    </div>
+    <div><small>Gross unit price</small><strong>{price(item)}</strong>
+      <SourceButton item={item} />
+    </div>
+  </section>;
+}
+
+type OpenReport = (report: SavedMarket) => void;
+
+function SavedView({ onBack, onSessionExpired, report, open, live }: Props & {
+  report: SavedMarket; open: OpenReport; live: () => void;
+}) {
+  const { result, aluminium, rate, trend, selected } = report.snapshot;
+  const [active, setActive] = useState(selected ?? '');
+  return <main className="workspace-page analytics-workspace market-workspace">
+    <header>
+      <div>
+        <button className="market-back" onClick={onBack}><DetailIcon name="back" />Back to analytics</button>
+        <h1>Market insights</h1>
+        <p>Saved market report</p>
+      </div>
+      <div className="analytics-actions">
+        <SavedActions {...marketReports} market current={report} onOpen={open} onSessionExpired={onSessionExpired} />
+      </div>
+    </header>
+    <section className="workspace-panel saved-context">
+      <div>
+        <small>Read-only snapshot · {savedTime(report)}</small>
+        <h2>{report.name}</h2>
+        <p>Values and decisions reflect the save date. Invoice links check the current verified revision.</p>
+        {selected && <p>Selected chart month at save time · {selected}</p>}
+      </div>
+      <button className="secondary" onClick={live}><DetailIcon name="refresh" />Use live data</button>
+    </section>
+    <PurchaseBanner item={result.item} />
+    <ReportCanvas layout={marketLayout} panels={{
+      MarketComparison: <Comparison result={result} saving={false} error="" />,
+      MarketReference: <Reference releases={[aluminium, rate].filter((r): r is Release => !!r)}
+        month={result.month ?? undefined} showRate={!!rate || result.item.currency === 'LKR'} saving
+        commodity={aluminium?.snapshot ?? ''} rate={rate?.snapshot ?? ''}
+        chart={{ data: trend, end: trend.at(-1)?.month ?? '', selected: active, select: setActive,
+          valid: true, error: undefined }} />,
+      MarketHistory: <History result={result} />,
+    }} />
+  </main>;
+}
+
+function MarketView({ onBack, onSessionExpired, refresh, open }: Props & { refresh: () => void; open: OpenReport }) {
   const [page, setPage] = useState(1);
   const [invoiceId, setInvoiceId] = useState('');
   const [rowId, setRowId] = useState<number>();
@@ -51,6 +110,8 @@ function MarketView({ onBack, onSessionExpired, refresh }: Props & { refresh: ()
     ((signal: AbortSignal) => getComparison(ref, commodity, fx, signal)), [ref, commodity, fx, change]);
   const result = useMarketData(loadComparison, onSessionExpired);
   const data = result.data;
+  const month = invoice.data?.issuedOn?.slice(0, 7);
+  const chart = useChart(releases.data?.find(release => release.snapshot === commodity), month, onSessionExpired);
   const failure = register.error || invoice.error || result.error;
   const pageCount = Math.ceil((register.data?.total ?? 0) / defaultFilters.pageSize);
 
@@ -90,7 +151,12 @@ function MarketView({ onBack, onSessionExpired, refresh }: Props & { refresh: ()
         <h1>Market insights</h1>
         <p>Compare a verified purchase with its monthly aluminium benchmark or earlier purchases.</p>
       </div>
-      <button className="secondary" onClick={refresh} disabled={saving}><DetailIcon name="refresh" />Refresh</button>
+      <div className="analytics-actions">
+        <button className="secondary" onClick={refresh} disabled={saving}><DetailIcon name="refresh" />Refresh</button>
+        <SavedActions {...marketReports} market onSessionExpired={onSessionExpired} onOpen={open} disabled={saving}
+          save={data?.version && (!commodity || chart.data)
+            ? name => saveReport(name, data.item.source, data.version, commodity, fx, chart) : undefined} />
+      </div>
     </header>
     <div className="workspace-panel market-picker" role="group" aria-label="Purchase selection">
       <label>Verified invoice
@@ -118,17 +184,7 @@ function MarketView({ onBack, onSessionExpired, refresh }: Props & { refresh: ()
       </div>}
     </div>
     {failure ? <p role="alert" className="error">{failure}</p> : data ?
-      <section className="workspace-banner market-purchase" aria-label="Selected purchase">
-        <BannerWaves />
-        <div>
-          <small>{data.item.supplier || 'Unknown supplier'} · {formatDate(data.item.issuedOn)}</small>
-          <h2>{data.item.description || 'Missing description'}</h2>
-          <small>{invoice.data?.filename} · Revision {data.item.source.revision} · Row ID {data.item.source.rowId}</small>
-        </div>
-        <div><small>Gross unit price</small><strong>{price(data.item)}</strong>
-          <SourceButton item={data.item} />
-        </div>
-      </section> :
+      <PurchaseBanner item={data.item} /> :
       <p role="status">{register.data?.total === 0 ? 'Verify an invoice in Uploads to compare a purchase.'
         : rows?.length === 0 ? 'This invoice has no verified line items. Choose another invoice.'
         : 'Loading verified purchase…'}</p>}
@@ -136,8 +192,8 @@ function MarketView({ onBack, onSessionExpired, refresh }: Props & { refresh: ()
       MarketComparison: <Comparison key={ref && rowPath(ref)} result={data}
         saving={saving} error={error} decide={decide} />,
       MarketReference: <Reference releases={releases.data} error={releases.error}
-        month={invoice.data?.issuedOn?.slice(0, 7)} showRate={row?.currency === 'LKR'} saving={saving} commodity={commodity} rate={rate}
-        onCommodity={setCommodity} onRate={setRate} onSessionExpired={onSessionExpired} />,
+        month={month} showRate={row?.currency === 'LKR'} saving={saving} commodity={commodity} rate={rate}
+        onCommodity={setCommodity} onRate={setRate} chart={chart} />,
       MarketHistory: <History result={data} />,
     }} />
   </main>;
